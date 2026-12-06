@@ -1,5 +1,6 @@
 # 012-preview
 
+- Reduced the compass gravestone icon slightly to balance it with quest markers.
 - Added a Forever-only Routes tab with named-place search, travel preferences, and the current itinerary.
 - Adapted Mapzeroth's MIT routing engine and Forever data, with its license and attribution included. Mapzeroth does not need to be installed.
 - Saved pins and quests can now guide the arrow and compass through roads, flight masters, public transports, portals, learned teleports and hearthstones.

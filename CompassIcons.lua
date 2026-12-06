@@ -69,7 +69,7 @@ function host:UpdateCompassMarker(marker, target, elapsed)
         -- Exact gravestone cell used by Blizzard's CorpsePinTemplate.
         marker.icon:SetTexture("Interface\\Minimap\\POIIcons")
         marker.icon:SetTexCoord(.56640625, .6328125, .001953125, .03515625)
-        marker.icon:SetSize(24, 24)
+        marker.icon:SetSize(20, 20)
     elseif questID and marker.poi then
         marker.icon:Hide()
         marker.poi:SetQuestID(questID)
