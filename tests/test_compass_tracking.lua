@@ -33,6 +33,10 @@ end
 Set("compass", true)
 local dest = gps:AddWaypoint(map, .9, .9, "Keep guiding")
 local frame = host.compassFrame
+LOCALIZED_CLASS_NAMES_MALE = {MAGE="Mage", HUNTER="Hunter", DEMONHUNTER="Demon Hunter"}
+assert(host:CompassTrainerClass("Demon Hunter Trainer", "poi-classtrainer") == "DEMONHUNTER")
+assert(host:CompassTrainerClass("Trainer", "poi-classtrainer-mage") == "MAGE")
+assert(not host:CompassTrainerClass("Unknown trainer", "poi-classtrainer"))
 local function Menu()
     local function Node()
         local n = {}
@@ -71,6 +75,31 @@ if clientVersion == "1.60.1" then
         if place.placeKind == "profession" and place.title:find("Mining") then mining = place end
     end
     assert(mining and mining.distance < 500)
+    local art = host:CreateCompassMarker(frame)
+    local function CheckTrainer(token)
+        UnitClass = function() return token, token end
+        map, px, py = 1453, .5, .86
+        Set("compassPlaceRange", 5000)
+        Set("compassService_class", true)
+        host.compassPlaceDirty = true
+        local trainer = assert(Find("class"))
+        assert(trainer.classToken == token)
+        host:UpdateCompassMarker(art, trainer, 0)
+        assert(art.icon.texture == "Interface\\Icons\\ClassIcon_"..token)
+        return trainer
+    end
+    local mage = CheckTrainer("MAGE")
+    C_AreaPoiInfo = { GetAreaPOIForMap = function() return { 321 } end,
+        GetAreaPOIInfo = function() return { name=mage.title, atlasName="poi-classtrainer",
+            position=CreateVector2D(mage.x,mage.y) } end }
+    assert(CheckTrainer("MAGE").placeID == "class:poi:321")
+    C_AreaPoiInfo = nil
+    CheckTrainer("WARRIOR")
+    host:UpdateCompassMarker(art, mining, 0)
+    assert(art.icon.texture == "Interface\\Minimap\\Tracking\\Profession")
+    UnitClass = function() return "Mage", "MAGE" end
+    map, px, py = 1432, .339, .509
+    Set("compassPlaceRange", 500)
     px = .8
     assert(not Find("mailbox") and not Find("repair"))
     px = .339
@@ -121,3 +150,29 @@ assert(gps:GetActiveWaypoint() == dest)
 local old = { compassServices = true, compassService_mailbox = false }
 host:UpgradeCompassTracking(old)
 assert(old.compassService_bank and old.compassService_mailbox == false)
+
+-- Walk without turning. Fresh scans and regrouping must not reset a bearing.
+Set("compassShowQuests", false)
+local bearing, id = 0, "a"
+host.GetCompassPlaces = function()
+    return {{placeID=id, placeKind="bank", title=id, selected=false, bearing=bearing}}
+end
+local function Position(elapsed, facing)
+    host:LayoutCompassQuests(frame, facing or 0, elapsed)
+    return frame.questMarkers[1].point[4]
+end
+assert(Position(.2) == 0)
+bearing = -.4
+local first, second = Position(.05), Position(.05)
+local expected = .4 * frame:GetWidth() / math.pi
+assert(first > 0 and second > first and second < expected)
+Position(.05)
+assert(math.abs(Position(.05) - expected) < .001)
+assert(math.abs(Position(0, .1) - .5*frame:GetWidth()/math.pi) < .001)
+id, bearing = "b", .4
+assert(math.abs(Position(.01) + expected) < .001)
+-- North wraps at 2*pi. Adjacent samples must stay close on screen.
+id, bearing = "north", 2*math.pi - .05
+Position(.01)
+bearing = .05
+assert(math.abs(Position(.1)) < .001)

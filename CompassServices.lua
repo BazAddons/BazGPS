@@ -51,7 +51,10 @@ function host:CollectCompassServices(maps, enabled, faction, add)
                 and (node.trainer ~= "PET" or class == "HUNTER") and (node.trainer ~= "DEMON" or class == "WARLOCK")
             if enabled[kind] and classAllowed and HasAccess(engine, node, faction) then
                 local name = engine:GetNodeName(node.id)
-                if name then add(map, { name = name, position = CreateVector2D(node.x, node.y) }, kind, node.id, true) end
+                if name then
+                    add(map, { name = name, position = CreateVector2D(node.x, node.y),
+                        classToken = kind == "class" and node.trainer or nil }, kind, node.id, true)
+                end
             end
         end
     end
@@ -69,4 +72,23 @@ function host:CompassServiceKind(atlas)
     for _, pattern in ipairs(patterns) do
         if lower:find(pattern[1], 1, true) then return pattern[2] end
     end
+end
+
+-- Some native class-trainer pins name the class, others only name the NPC.
+-- A matching directory entry can identify the latter during deduplication.
+function host:CompassTrainerClass(title, atlas)
+    local words = " " .. title:lower():gsub("[%s%p]+", " ") .. " "
+    local atlasWords = " " .. atlas:lower():gsub("[%s%p]+", " ") .. " "
+    local best, length = nil, 0
+    for token, male in pairs(LOCALIZED_CLASS_NAMES_MALE or {}) do
+        if atlasWords:find(" " .. token:lower() .. " ", 1, true) then return token end
+        local female = LOCALIZED_CLASS_NAMES_FEMALE and LOCALIZED_CLASS_NAMES_FEMALE[token]
+        -- Prefer the full class name when two names overlap (e.g. Demon Hunter).
+        for _, name in ipairs({male, female}) do
+            if #name > length and words:find(" " .. name:lower() .. " ", 1, true) then
+                best, length = token, #name
+            end
+        end
+    end
+    return best
 end

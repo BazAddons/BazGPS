@@ -65,14 +65,17 @@ function host:RefreshCompassPlaces()
         if fromDirectory then
             for _, poi in ipairs(nativeServices[kind] or {}) do
                 if poi.instance == instance and (kind == "mailbox" or poi.title == title)
-                    and (poi.north - north)^2 + (poi.west - west)^2 < 20^2 then return end
+                    and (poi.north - north)^2 + (poi.west - west)^2 < 20^2 then
+                    if info.classToken then poi.classToken = info.classToken end
+                    return
+                end
             end
         end
         local key = kind .. ":" .. tostring(id or (map .. ":" .. title))
         if seen[key] then return end
         seen[key] = true
         local point = { placeID = key, placeKind = kind, category = labels[kind], title = title, map = map, x = x, y = y,
-            selected = false, instance = instance, north = north, west = west,
+            selected = false, instance = instance, north = north, west = west, classToken = Text(info.classToken),
             atlas = Text(info.atlasName), textureIndex = addon:ReadableNumber(info.textureIndex), note = Text(info.note) }
         points[#points + 1] = point
         if kind == "dungeon" then nativeDungeons[#nativeDungeons + 1] = point end
@@ -119,6 +122,9 @@ function host:RefreshCompassPlaces()
                 if enabled[kind] then
                     local point = Add(map, info, kind, "poi:" .. id)
                     if point then
+                        if kind == "class" and not point.classToken then
+                            point.classToken = self:CompassTrainerClass(point.title, atlas)
+                        end
                         nativeServices[kind] = nativeServices[kind] or {}
                         table.insert(nativeServices[kind], point)
                     end

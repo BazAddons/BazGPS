@@ -122,6 +122,7 @@ function CreateFrame(kind, name, parent, template)
         function frame:IsOwned(owner) return self.owner==owner end
         function frame:ClearLines() self.lines={} end
         function frame:AddLine(text) self.lines[#self.lines+1]=text end
+        function frame:AddDoubleLine(left,right) self.lines[#self.lines+1]=left.."\t"..right end
         function frame:GetHeight() return 16+14*#self.lines end
     elseif template == 'ButtonFrameTemplate' then
         frame.Inset = CreateFrame('Frame', nil, frame)

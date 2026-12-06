@@ -115,9 +115,18 @@ function host:LayoutCompassQuests(frame, facing, elapsed, active, activeDelta)
         end
     end
     for _, point in ipairs(self:GetCompassPlaces(elapsed)) do targets[#targets + 1] = point end
+    -- Scans replace point tables and clustering recycles buttons. Keep motion
+    -- with the destination across both, and drop it when it leaves the line.
+    local previousMotions = frame.targetMotions or {}
+    local motions = {}
+    frame.targetMotions = motions
     for _, point in ipairs(targets) do
         if point.bearing and (not point.questID or not active or point.questID ~= active.questID) then
-            local delta = self:CompassOffset(point.bearing, facing)
+            local id = point.questID or point.placeID
+            local motion = previousMotions[id] or {}
+            motions[id] = motion
+            local bearing = self:CompassBearing(motion, point.bearing, elapsed, .2)
+            local delta = self:CompassOffset(bearing, facing)
             local x = X(delta)
             point.behind = math.abs(delta) > PI / 2
             if primaryX and math.abs(x - primaryX) < 26 then

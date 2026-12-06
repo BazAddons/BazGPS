@@ -10,6 +10,24 @@ function host:CompassOffset(bearing, facing)
     return (facing - bearing + PI) % TAU - PI
 end
 
+-- Advance between position samples along the short arc, even across north.
+-- Facing is applied afterward so turning the camera updates the line immediately.
+function host:CompassBearing(motion, sample, elapsed, interval)
+    if motion.value == nil or elapsed == 0 or elapsed >= interval then
+        motion.value, motion.remaining = sample, 0
+    elseif sample ~= motion.sample then
+        motion.remaining = interval
+    end
+    motion.sample = sample
+    if motion.remaining > 0 then
+        local step = math.min(elapsed, motion.remaining)
+        motion.value = motion.value + self:CompassOffset(motion.value, sample) * step / motion.remaining
+        motion.remaining = motion.remaining - step
+        if motion.remaining == 0 then motion.value = sample end
+    end
+    return motion.value
+end
+
 local function Solid(parent, r, g, b, alpha)
     local texture = parent:CreateTexture(nil, "OVERLAY")
     texture:SetColorTexture(r, g, b, alpha or 1)
@@ -120,7 +138,10 @@ function host:CreateCompass()
     end)
     frame:SetScript("OnDragStop", StopDragging)
     frame:SetScript("OnShow", UpdateMouse)
-    frame:SetScript("OnHide", UpdateMouse)
+    frame:SetScript("OnHide", function(f)
+        f.primaryMotion, f.targetMotions = nil, nil
+        UpdateMouse(f)
+    end)
     frame:SetScript("OnUpdate", function(_, elapsed) host:UpdateCompass(elapsed) end)
     return frame
 end
@@ -178,8 +199,21 @@ function host:UpdateCompass(elapsed)
     local bearing = target and addon:ReadableNumber(target.bearing)
     local angle = target and addon:ReadableNumber(target.angle)
     local delta
-    if bearing then delta = self:CompassOffset(bearing, facing)
-    elseif angle then delta = self:CompassOffset(angle, 0) end
+    if bearing or angle then
+        local motion = frame.primaryMotion
+        local waypoint = not target.questID and addon:GetActiveWaypoint()
+        local id = target.questID or (waypoint and waypoint.id)
+        if not motion or motion.id ~= id or motion.title ~= target.title or motion.step ~= target.routeStep
+            or motion.absolute ~= (bearing ~= nil) or motion.source ~= target.source or motion.corpse ~= target.corpse then
+            motion = { id = id, title = target.title, step = target.routeStep, absolute = bearing ~= nil,
+                source = target.source, corpse = target.corpse }
+            frame.primaryMotion = motion
+        end
+        local direction = self:CompassBearing(motion, bearing or angle, elapsed, target.corpse and .2 or .05)
+        delta = self:CompassOffset(direction, bearing and facing or 0)
+    else
+        frame.primaryMotion = nil
+    end
     frame.marker:SetShown(delta ~= nil)
     if delta then
         local x = math.max(-width / 2, math.min(width / 2, delta * width / PI))

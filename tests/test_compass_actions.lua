@@ -27,10 +27,16 @@ frame:SetScale(2); BazGPS:UpdateCompassPreview(.3)
 assert(preview:GetScale()==1 and preview.point[2]==anchor, 'preview does not grow with compass scaling')
 frame:SetScale(1)
 local groupHover=marker({})
-for i=1,64 do groupHover.tooltipTargets[i]={questID=i,title='Destination '..i,distance=i,selected=false} end
+for i=1,64 do groupHover.tooltipTargets[i]={questID=i,title='Destination '..i,distance=i,selected=false,behind=true} end
 groupHover.scripts.OnEnter(groupHover); hover.scripts.OnLeave(hover)
 BazGPS:UpdateCompassPreview(.3)
-assert(#preview.lines==8 and preview.lines[8]:find('+61 more',1,true))
+assert(preview.lines[1]=='64 destinations\tBehind you')
+assert(preview.lines[3]=='Destination 1\t1 yd' and preview.lines[#preview.lines]=='+61 more\tClick to choose')
+local text=table.concat(preview.lines,'\n')
+assert(select(2,text:gsub('Behind you',''))==1 and not text:find('Destination 4',1,true))
+groupHover.tooltipTargets[1].behind=false
+BazGPS:UpdateCompassPreview(.3)
+assert(preview.lines[1]=='64 destinations\t' and select(2,table.concat(preview.lines):gsub('Behind you',''))==2)
 assert(preview:GetHeight()<260, 'crowded directions cannot fill the screen')
 groupHover.tooltipTargets={{questID=100,title='Changed group',selected=false}}
 BazGPS:UpdateCompassPreview(.1)

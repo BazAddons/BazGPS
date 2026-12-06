@@ -16,10 +16,14 @@ local function Key(targets)
     return table.concat(parts, "\n")
 end
 
-local function Details(target)
+local function Distance(target)
+    return target.distance and string.format("%d yd", target.distance+.5)
+end
+
+local function Details(target, grouped, sharedBehind)
     local parts = {}
-    if target.category then parts[#parts+1] = target.category end
-    if target.distance then parts[#parts+1] = string.format("%d yd", target.distance+.5) end
+    if target.category and (not grouped or target.category ~= target.title) then parts[#parts+1] = target.category end
+    if not grouped and target.distance then parts[#parts+1] = Distance(target) end
     if target.questID and C_QuestLog and C_QuestLog.IsComplete then
         local ok, complete = pcall(C_QuestLog.IsComplete,target.questID)
         if ok and not (issecretvalue and issecretvalue(complete)) and complete == true then
@@ -28,7 +32,7 @@ local function Details(target)
     end
     if target.note then parts[#parts+1] = target.note end
     if target.selected ~= false then parts[#parts+1] = "Tracked destination" end
-    if target.behind then parts[#parts+1] = "Behind you" end
+    if target.behind and not sharedBehind then parts[#parts+1] = "Behind you" end
     return table.concat(parts, " · ")
 end
 
@@ -62,18 +66,38 @@ function host:RenderCompassPreview(targets)
     if not frame:IsOwned(compass) then frame:SetOwner(compass, "ANCHOR_NONE") end
     frame:ClearLines()
     local grouped = #targets > 1
-    if grouped then frame:AddLine(#targets.." destinations in this direction",1,.82,0,true) end
+    local allBehind = grouped
+    if grouped then
+        for _, target in ipairs(targets) do
+            if not target.behind then allBehind = false; break end
+        end
+        frame:AddDoubleLine(#targets.." destinations", allBehind and "Behind you" or "", 1,.82,0, .78,.78,.78)
+        frame:AddLine(" ")
+    end
     for i=1,math.min(MAX_ROWS,#targets) do
         local target = targets[i]
-        frame:AddLine(target.title or "Destination",1,grouped and 1 or .82,grouped and 1 or 0,true)
-        local detail = Details(target)
-        if detail ~= "" then frame:AddLine(detail,.85,.85,.85,true) end
+        local title = target.title or "Destination"
+        if grouped then
+            frame:AddDoubleLine(title, Distance(target) or "", 1,1,1, .85,.8,.68)
+        else
+            frame:AddLine(title,1,.82,0,true)
+        end
+        local detail = Details(target, grouped, allBehind)
+        if detail ~= "" then frame:AddLine(grouped and ("  "..detail) or detail,.76,.76,.76,true) end
     end
     local hidden = math.max(0,#targets-MAX_ROWS)
-    local hint = #targets>1 and "Click icon to choose" or "Click icon to route"
-    if hidden>0 then hint="+"..hidden.." more · "..hint end
+    local hint = grouped and "Click to choose" or "Click icon to route"
     if #targets==1 and targets[1].corpse then hint="Guiding to your corpse" end
-    frame:AddLine(hint,.25,1,.5,true)
+    if grouped then
+        frame:AddLine(" ")
+        if hidden > 0 then
+            frame:AddDoubleLine("+"..hidden.." more", hint, .78,.78,.78, .25,1,.5)
+        else
+            frame:AddLine(hint,.25,1,.5)
+        end
+    else
+        frame:AddLine(hint,.25,1,.5,true)
+    end
     frame:Show()
 
     local scale = compass:GetEffectiveScale()/UIParent:GetEffectiveScale()
