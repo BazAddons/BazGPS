@@ -57,7 +57,7 @@ function M:Project(point, mapID)
 end
 
 function M:Hide()
-    if self.frame then self.frame:Hide(); self.card:Hide() end
+    if self.frame then self.frame:Hide() end
     if routes.Directions then routes.Directions:Hide() end
     if self.hovered then GameTooltip:Hide(); self.hovered = nil end
     self.marching = {}
@@ -67,14 +67,6 @@ end
 function M:Invalidate()
     self.plan, self.viewKey = nil, nil
     self:Hide()
-end
-
-local function Label(parent, font, x, y)
-    local text = parent:CreateFontString(nil, "OVERLAY", font)
-    text:SetPoint("TOPLEFT", x, y)
-    text:SetJustifyH("LEFT")
-    text:SetWordWrap(false)
-    return text
 end
 
 function M:EnsureFrame()
@@ -94,21 +86,6 @@ function M:EnsureFrame()
     self.top:SetAllPoints(frame); self.top:EnableMouse(false)
     self.beacon = self.top:CreateTexture(nil, "BACKGROUND")
     self.beacon:SetTexture(MEDIA .. "Ring", "CLAMP", "CLAMP", "TRILINEAR")
-    self.card = CreateFrame("Frame", nil, sc)
-    -- Clear the zone title and leave room for the native quest-pane toggle.
-    self.card:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -44, 12)
-    self.card:SetSize(320, 61); self.card:EnableMouse(false)
-    local bg = self.card:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(.025, .04, .055, .94)
-    local accent = self.card:CreateTexture(nil, "BORDER")
-    accent:SetPoint("TOPLEFT"); accent:SetPoint("BOTTOMLEFT"); accent:SetWidth(2)
-    accent:SetColorTexture(.95, .74, .32, 1)
-    self.card.title = Label(self.card, "GameFontNormalSmall", 12, -9)
-    self.card.eta = self.card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    self.card.eta:SetPoint("TOPRIGHT", -12, -9)
-    self.card.detail = Label(self.card, "GameFontHighlightSmall", 12, -26)
-    self.card.legend = Label(self.card, "GameFontHighlightSmall", 12, -44)
-    self.card.legend:SetText("|cff38edd1Walk|r   |cffffc447Flight|r   |cff4dabffTransport|r   |cffc785ffPortal|r")
     -- New definitions shift existing pin levels, including quest/player pins.
     if map.ExecuteOnAllPins then map:ExecuteOnAllPins(function(pin) if pin.ApplyFrameLevel then pin:ApplyFrameLevel() end end) end
     if host.WorldMap then host.WorldMap:RefreshArtworkFrameLevels() end
@@ -121,8 +98,6 @@ function M:SyncLevels()
     local low, high = levels:GetValidFrameLevel(LEVEL), levels:GetValidFrameLevel(LEVEL, 2)
     if self.frame:GetFrameLevel() ~= low then self.frame:SetFrameLevel(low) end
     if self.top:GetFrameLevel() ~= high then self.top:SetFrameLevel(high) end
-    -- This is a fixed HUD card, not part of the zoomed map artwork.
-    if self.card:GetFrameLevel() ~= high+10 then self.card:SetFrameLevel(high+10) end
 end
 
 function M:Cache(plan, mapID)
@@ -299,19 +274,6 @@ function M:Render(v, current, playerX, playerY)
     end
 end
 
-function M:UpdateCard(model)
-    local width = math.max(180,math.min(340,self.sc:GetWidth()-32))
-    self.card:SetWidth(width)
-    self.card.title:SetWidth(width-85); self.card.detail:SetWidth(width-24)
-    self.card.title:SetText(routes.point.title or "Destination")
-    self.card.eta:SetText(model and model.remaining and "~"..engine.Journey:FormatTime(model.remaining) or "")
-    local text = routes.reason or "Planning route..."
-    if model and model.finished then text = "Arrived at your destination"
-    elseif model and model.step then text = model.index.."/"..model.total.."  "..(model.step.text or model.step.name or "Travel to next stop") end
-    self.card.detail:SetText(text)
-    self.card:Show()
-end
-
 function M:Tick(elapsed)
     self:Attach()
     if not self.map or not self.map:IsShown() or not routes.point or not gps:GetSetting("routesEnabled")
@@ -319,7 +281,6 @@ function M:Tick(elapsed)
     if not self:EnsureFrame() then return end
     self:SyncLevels()
     local plan, model, mapID = routes.plan, routes.model, self.map:GetMapID()
-    self:UpdateCard(model)
     routes.Directions:Update(self)
     if not plan or (model and model.replan) then self.frame:Hide(); return end
     if self.plan ~= plan or self.mapID ~= mapID then self:Cache(plan,mapID) end

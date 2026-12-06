@@ -1,5 +1,35 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 local host = BazGPS
+local gps = host:GetModule("GPS")
+host.settingsSpec.sections.compassText = { label = "Compass text", order = 2.5 }
+host.settingsSpec.sections.arrowText = { label = "Arrow text", order = 1.5 }
+local function CaptionToggle(section, field, label, order, default)
+    local key = section .. field
+    gps.config.defaults[key] = default
+    table.insert(host.settingsSpec.entries, {
+        key = key, label = label, order = order, section = section, type = "toggle",
+        get = function() return gps:GetSetting(key) end,
+        set = function(_, value)
+            gps:SetSetting(key, value)
+            if section == "arrowText" then gps:RefreshArrowText() else host:UpdateCompass(0) end
+        end,
+    })
+end
+for _, section in ipairs({ "arrowText", "compassText" }) do
+    CaptionToggle(section, "Title", "Destination or current instruction", 1, true)
+    CaptionToggle(section, "Distance", "Distance", 2, true)
+    CaptionToggle(section, "Status", "Travel status", 4, true)
+    if host.Routes then CaptionToggle(section, "Step", "Route step count", 5, false) end
+    if section == "arrowText" or host.Routes then
+        CaptionToggle(section, "ETA", "Estimated time remaining", 6, false)
+    end
+end
+CaptionToggle("compassText", "Behind", "Behind-you indicator", 3, true)
+CaptionToggle("arrowText", "Guide", "Guide name", 8, false)
+if host.Routes then
+    CaptionToggle("arrowText", "Destination", "Final route destination", 7, false)
+end
+
 local function Label(parent, text, y, template)
     local label = parent:CreateFontString(nil, "OVERLAY", template or "GameFontNormal")
     label:SetPoint("TOPLEFT", 20, y)
@@ -22,8 +52,8 @@ function host:RegisterBlizzardSettings()
     self:AddToSettings("BazGPS", "BazGPS")
     local pages = {
         { key = "General", sections = { pins = true, text = true, minimap = true }, intro = "Save a destination on the world map, then follow it with either display. Right-click a saved pin to rename, track or remove it." },
-        { key = "Arrow", section = "appearance", intro = "A directional arrow with destination, distance and travel time. Hold Shift to drag it." },
-        { key = "Compass", section = "compass", intro = "A heading line for your destination, quests, corpse and nearby places. Hover markers for details. Unlock it below to drag it, then lock it in place. The arrow and compass can be shown independently." },
+        { key = "Arrow", sections = { appearance = true, arrowText = true }, intro = "Choose the text beneath the arrow. Hold Shift to drag it. Use the preview to try your settings." },
+        { key = "Compass", sections = { compass = true, compassText = true }, intro = "Choose which markers and text appear on the compass. Hover a marker for details or click it to choose a destination." },
         { key = "Map", section = "worldmap", intro = "Blizzard's normal world-map window, with smooth zoom and the game's terrain detail up close. Quest and waypoint pins stay on the same map. This setting does not change the HUD minimap." },
         { key = "Integrations", section = "integrations", intro = "BazGPS works on its own. Enable an integration to use that addon's destination and replace its arrow with your chosen BazGPS displays." },
     }

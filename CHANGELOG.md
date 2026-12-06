@@ -1,12 +1,12 @@
 # 012-preview
 
+- Arrow and Compass each have text settings. Both show the instruction and distance by default, with travel status when applicable. Turn on ETA, route step count or the arrow's destination footer for more detail. Walking distance appears once.
 - Added a minimap route trail with its own Routes toggle (on by default), shared travel colors, zoom/rotation/shape support and a clear area around the player arrow. The animation toggle controls both maps.
-- Polished map directions with a content-sized panel, stronger destination/ETA hierarchy, numbered steps, quiet controls and an overflow-only slim scrollbar.
+- Map directions use the game's portrait-free frame, spellbook parchment, centered step numbers and native buttons. Click the map tab to slide the drawer open or closed. Longer itineraries use the available map height before scrolling.
 - Replaced compass hover tooltips with a delayed preview docked below the compass. Preview up to three destinations, then click a group for the full list; the preview stays clear of the icons and pointer.
 - Added a collapsible directions panel on the map's left edge, with travel steps, per-leg estimates, current-step highlighting, automatic progress scrolling, map previews, recalculate and stop controls.
 - Click compass markers to select destinations. Grouped markers open a scrollable picker; quests use explicit tracking and places reuse matching saved pins. Locked compass lines remain click-through between markers.
-- Moved the route summary to the map's bottom-right corner, clear of the zone title and quest-pane toggle.
-- Added Forever world-map routes: road-following walking trails, distinct flight/transport connections, portal departure/arrival markers, hover directions and a compact destination/ETA card.
+- Added Forever world-map routes: road-following walking trails, distinct flight/transport connections, portal departure/arrival markers and hover directions. The Directions drawer holds the destination and ETA.
 - Animate the current leg and next-stop beacon, fade completed travel, and keep route strokes readable at any zoom. Map overlay and animation have separate Routes toggles.
 - Keep terrain above explored and revealed map artwork when layer registration or layout changes, preventing opaque parchment patches at close zoom.
 - Fixed fog-of-war removal querying uninitialized zoom levels when first opening or resizing the world map.

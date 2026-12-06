@@ -1,56 +1,97 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
-local addonName = ...
 local host, routes = BazGPS, BazGPS.Routes
 if not routes then return end
-local gps, engine, Theme = host:GetModule("GPS"), routes.engine, host.Skin.Theme
+local gps, engine = host:GetModule("GPS"), routes.engine
 local D = { rows = {} }
 routes.Directions = D
 gps.config.defaults.routesDirections = true
-local MEDIA = "Interface\\AddOns\\"..addonName.."\\Routes\\Media\\"
+local TOP_INSET, BOTTOM_INSET = 48, 44
+local SLIDE_SECONDS = .22
+local INK = {.14, .08, .035}
+local MUTED_INK = {.29, .19, .11}
 local names = { foot="Walk", flight="Flight", boat="Transport", ability="Portal / spell" }
 
-local function Text(parent, size, x, y, color)
-    local text = Theme.FontString(parent,"OVERLAY","GameFontHighlight")
-    text:SetPoint("TOPLEFT",x,y); text:SetJustifyH("LEFT"); text:SetJustifyV("TOP")
-    text:SetFont(Theme.FaceFor(""),size,"")
-    hooksecurefunc(text,"SetText",function(self,value) self:SetFont(Theme.FaceFor(value or ""),size,"") end)
-    if color then text:SetTextColor(unpack(color)) end
+local function Text(parent, font, x, y, color)
+    local text = parent:CreateFontString(nil, "OVERLAY", font)
+    text:SetPoint("TOPLEFT", x, y)
+    text:SetJustifyH("LEFT")
+    text:SetJustifyV("TOP")
+    text:SetShadowOffset(0, 0)
+    text:SetTextColor(unpack(color or INK))
     return text
 end
+
 local function Fill(parent, layer, r,g,b,a)
     local t=parent:CreateTexture(nil,layer); t:SetAllPoints(); t:SetColorTexture(r,g,b,a); return t
 end
-local function Outline(parent,r,g,b,a)
-    for _,side in ipairs({"TOP","BOTTOM","LEFT","RIGHT"}) do
-        local t=Fill(parent,"BORDER",r,g,b,a); t:ClearAllPoints()
-        if side=="TOP" or side=="BOTTOM" then
-            t:SetPoint(side.."LEFT"); t:SetPoint(side.."RIGHT"); t:SetHeight(1)
-        else
-            t:SetPoint("TOP"..side); t:SetPoint("BOTTOM"..side); t:SetWidth(1)
-        end
+local function Button(parent, label, width, action)
+    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    button:SetSize(width, 24)
+    button:SetText(label)
+    button:SetScript("OnClick", action)
+    return button
+end
+
+function D:PositionDrawer()
+    local fraction = self.slide
+    local eased = fraction * fraction * (3 - 2 * fraction)
+    -- Leave the tab exposed at the map edge when the page is folded.
+    self.frame:ClearAllPoints()
+    self.frame:SetPoint("TOPLEFT", self.clip, "TOPLEFT", (self.drawerWidth + 6) * (eased - 1), -4)
+end
+
+local function Slide(_, elapsed)
+    local delta = elapsed / SLIDE_SECONDS
+    D.slide = D.expanded and math.min(1, D.slide + delta) or math.max(0, D.slide - delta)
+    D:PositionDrawer()
+    if D.slide == 0 or D.slide == 1 then
+        D.clip:SetScript("OnUpdate", nil)
+        D.frame:SetShown(D.expanded)
     end
 end
-local function Button(parent,label,width,action,primary)
-    local b=CreateFrame("Button",nil,parent)
-    b:SetSize(width,28); b:RegisterForClicks("LeftButtonUp")
-    local bg=Fill(b,"BACKGROUND",primary and .16 or .07,primary and .14 or .09, .09,1)
-    Outline(b,.66,.56,.35,primary and .55 or .25)
-    b.Text=Text(b,11,0,0,primary and {.96,.80,.48} or {.76,.80,.82})
-    b.Text:ClearAllPoints(); b.Text:SetPoint("CENTER"); b.Text:SetJustifyH("CENTER")
-    -- These quiet buttons use their own label, independent of native red skins.
-    function b:SetText(value) self.Text:SetText(value) end
-    b:SetText(label); b:SetScript("OnClick",action)
-    b:SetScript("OnEnter",function() bg:SetColorTexture(.16,.23,.24,1) end)
-    b:SetScript("OnLeave",function() bg:SetColorTexture(primary and .16 or .07,primary and .14 or .09,.09,1) end)
-    return b
+
+function D:DisplayDrawer(expanded, width, available, animate)
+    local resized = self.drawerWidth ~= width
+    if resized or available ~= self.clipHeight then
+        self.drawerWidth, self.clipHeight = width, available
+        self.clip:SetSize(width + self.toggle:GetWidth() + 12, math.max(available + 10, self.toggle:GetHeight() + 26))
+        self.frame:SetWidth(width)
+    end
+    if not resized and expanded == self.expanded and self.slide ~= nil then return end
+    self.clip:Show()
+    self.toggle:Show()
+    self.toggle.tooltipText = expanded and "Hide directions" or "Show directions"
+    self.toggle.SelectedTexture:SetShown(expanded)
+    if expanded ~= self.expanded or self.slide == nil then
+        self.expanded = expanded
+        if animate and self.slide ~= nil and not self.compact then
+            self.frame:Show()
+            self.clip:SetScript("OnUpdate", Slide)
+        else
+            self.clip:SetScript("OnUpdate", nil)
+            self.slide = expanded and 1 or 0
+            self.frame:SetShown(expanded)
+        end
+        self:PositionDrawer()
+    elseif resized then
+        self:PositionDrawer()
+    end
 end
 
 function D:Hide()
-    if self.frame then self.frame:Hide(); self.toggle:Hide() end
+    if not self.clip then return end
+    self.clip:SetScript("OnUpdate", nil)
+    self.slide, self.expanded = nil, nil
+    self.frame:Hide()
+    self.toggle:Hide()
+    self.clip:Hide()
 end
+
 function D:SetExpanded(expanded)
-    gps:SetSetting("routesDirections",expanded); self:Update(routes.MapOverlay,true)
+    gps:SetSetting("routesDirections", expanded)
+    self:Update(routes.MapOverlay, true)
 end
+
 function D:ScrollTo(offset)
     local range=math.max(0,self.content:GetHeight()-self.scroll:GetHeight())
     offset=math.max(0,math.min(range,offset))
@@ -65,19 +106,52 @@ end
 function D:Ensure(overlay)
     if self.frame then return true end
     if InCombatLockdown() then return false end
-    local f=CreateFrame("Frame",nil,overlay.sc); self.frame=f; f:EnableMouse(true)
-    Fill(f,"BACKGROUND",.025,.04,.048,.98); Outline(f,.66,.56,.35,.48)
-    self.heading=Text(f,10,16,-14,{.78,.68,.47}); self.heading:SetText("DIRECTIONS")
-    self.close=Button(f,"<",24,function() D:SetExpanded(false) end)
-    self.close:SetSize(24,22); self.close:SetPoint("TOPRIGHT",-10,-8)
-    self.title=Text(f,17,16,-37,{.95,.96,.94}); self.title:SetWordWrap(true)
-    self.summary=Text(f,21,16,0,{.96,.82,.52}); self.summary:SetWordWrap(false)
-    self.etaLabel=Text(f,10,16,0,{.58,.65,.68})
-    self.status=Text(f,13,0,0,{.82,.87,.87}); self.status:SetJustifyH("RIGHT")
-    self.stepLabel=Text(f,10,0,0,{.58,.65,.68}); self.stepLabel:SetJustifyH("RIGHT")
+    self.clip = CreateFrame("Frame", nil, overlay.sc)
+    self.clip:SetPoint("TOPLEFT", overlay.sc, "TOPLEFT", 0, -TOP_INSET)
+    self.clip:SetClipsChildren(true)
+    self.clip:EnableMouse(false)
+
+    local f = CreateFrame("Frame", "BazGPSMapDirections", self.clip, "ButtonFrameTemplate")
+    self.frame = f
+    f:EnableMouse(true)
+    f:SetClampedToScreen(false)
+    f:SetMovable(false)
+    ButtonFrameTemplate_HidePortrait(f)
+    ButtonFrameTemplate_HideButtonBar(f)
+    f.Inset:Hide()
+    local heading = f.TitleContainer and f.TitleContainer.TitleText or f.TitleText
+    if heading then heading:SetText("Directions") else f:SetTitle("Directions") end
+    self.close = f.CloseButton
+    self.close:SetScript("OnClick", function() D:SetExpanded(false) end)
+
+    local page = f:CreateTexture(nil, "ARTWORK")
+    page:SetPoint("TOPLEFT", 6, -22)
+    page:SetPoint("BOTTOMRIGHT", -6, 6)
+    local bookPage = C_Texture.GetAtlasInfo("spellbook-Page-Right-C60")
+    if bookPage then
+        page:SetAtlas("spellbook-Page-Right-C60")
+        -- Skip the strip of artwork normally tucked under the spellbook tabs.
+        if bookPage.topTexCoord and bookPage.bottomTexCoord and not bookPage.tilesVertically then
+            local top = bookPage.topTexCoord + (bookPage.bottomTexCoord - bookPage.topTexCoord) * .07
+            page:SetTexCoord(bookPage.leftTexCoord, bookPage.rightTexCoord, top, bookPage.bottomTexCoord)
+        end
+    elseif C_Texture.GetAtlasInfo("QuestDetailsBackgrounds") then
+        page:SetAtlas("QuestDetailsBackgrounds")
+    else
+        page:SetColorTexture(.78, .64, .43, 1)
+    end
+    self.title = Text(f, "GameFontNormalLarge", 18, -39)
+    self.title:SetWordWrap(true)
+    self.summary = Text(f, "GameFontNormalLarge", 18, 0)
+    self.summary:SetWordWrap(false)
+    self.etaLabel = Text(f, "GameFontNormalSmall", 18, 0, MUTED_INK)
+    self.status = Text(f, "GameFontNormal", 0, 0)
+    self.status:SetJustifyH("RIGHT")
+    self.stepLabel = Text(f, "GameFontNormalSmall", 0, 0, MUTED_INK)
+    self.stepLabel:SetJustifyH("RIGHT")
     self.stepLabel:SetText("steps")
-    self.track=Fill(f,"ARTWORK",.16,.21,.23,1); self.track:ClearAllPoints(); self.track:SetHeight(2)
-    self.progress=Fill(f,"OVERLAY",.22,.93,.82,1); self.progress:ClearAllPoints(); self.progress:SetHeight(2)
+    self.track=Fill(f,"OVERLAY",.35,.23,.09,.5); self.track:ClearAllPoints(); self.track:SetHeight(2)
+    self.progress=Fill(f,"OVERLAY",.48,.28,.06,1); self.progress:ClearAllPoints(); self.progress:SetHeight(2)
     -- A bare scroll frame avoids the oversized native arrow buttons; the slim
     -- slider is shown only when this itinerary actually overflows.
     self.scroll=CreateFrame("ScrollFrame",nil,f); self.scroll:EnableMouseWheel(true)
@@ -90,17 +164,24 @@ function D:Ensure(overlay)
     self.thumb=self.bar:CreateTexture(nil,"ARTWORK"); self.thumb:SetColorTexture(.39,.54,.55,.9)
     self.thumb:SetSize(6,28); self.bar:SetThumbTexture(self.thumb)
     self.bar:SetScript("OnValueChanged",function(_,value) if not D.syncing then D:ScrollTo(value) end end)
-    self.empty=Text(self.content,12,8,-8,{.7,.77,.79}); self.empty:SetWordWrap(true)
-    self.recalculate=Button(f,"Recalculate",140,function() routes:Invalidate(); gps:RefreshNavigation() end,true)
+    self.empty=Text(self.content,"GameFontHighlight",8,-8); self.empty:SetWordWrap(true)
+    self.recalculate=Button(f,"Recalculate",140,function() routes:Invalidate(); gps:RefreshNavigation() end)
     self.recalculate:SetPoint("BOTTOMLEFT",12,12)
     self.stop=Button(f,"Stop",80,function() gps:ClearNavigation() end)
     self.stop:SetPoint("BOTTOMRIGHT",-12,12)
-    self.hint=Text(f,10,0,0,{.55,.62,.65}); self.hint:ClearAllPoints(); self.hint:SetPoint("BOTTOMLEFT",16,49)
+    self.hint=Text(f,"GameFontNormalSmall",0,0,MUTED_INK); self.hint:ClearAllPoints(); self.hint:SetPoint("BOTTOMLEFT",16,49)
     self.hint:SetText("Select a step to view its map")
-    self.toggle=Button(overlay.sc,"Directions  >",116,function()
-        if D.compact then host:ShowRoute() else D:SetExpanded(true) end
-    end,true)
-    self.toggle:SetPoint("TOPLEFT",overlay.sc,"TOPLEFT",12,-48)
+    local tab = CreateFrame("Frame", nil, self.clip, "LargeSideTabButtonTemplate")
+    self.toggle = tab
+    tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 3, -18)
+    tab.Icon:SetTexture(gps.config.icon)
+    if tab.SetFillToInterior then tab:SetFillToInterior(true, 40) else tab.Icon:SetSize(30, 30) end
+    tab.Icon:SetTexCoord(.04, .96, .04, .96)
+    tab:EnableMouse(true)
+    tab:SetCustomOnMouseUpHandler(function(_, button, inside)
+        if button ~= "LeftButton" or inside == false then return end
+        if D.compact then host:ShowRoute() else D:SetExpanded(not D.expanded) end
+    end)
     self:Hide(); return true
 end
 
@@ -114,19 +195,27 @@ function D:Row(index)
     if self.rows[index] then return self.rows[index] end
     if InCombatLockdown() then return end
     local row=CreateFrame("Button",nil,self.content); row:RegisterForClicks("LeftButtonUp")
-    row.bg=Fill(row,"BACKGROUND",.07,.17,.18,.85)
-    row.hover=Fill(row,"HIGHLIGHT",.35,.58,.59,.10); row.hover:Hide()
+    row.bg=Fill(row,"BACKGROUND",1,.78,.32,.30)
+    row.bg:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    row.bg:SetVertexColor(1,.77,.34,.6)
+    row.hover=Fill(row,"HIGHLIGHT",1,1,1,.18); row.hover:Hide()
     row.accent=Fill(row,"BORDER",.22,.93,.82,1)
     row.accent:ClearAllPoints(); row.accent:SetPoint("TOPLEFT"); row.accent:SetPoint("BOTTOMLEFT"); row.accent:SetWidth(2)
-    row.circle=row:CreateTexture(nil,"ARTWORK"); row.circle:SetTexture(MEDIA.."Ring")
+    row.circle=row:CreateTexture(nil,"ARTWORK"); row.circle:SetAtlas("UI-QuestPoi-QuestNumber")
     row.circle:SetSize(24,24); row.circle:SetPoint("TOPLEFT",8,-8)
-    row.number=Text(row,10,0,0); row.number:ClearAllPoints(); row.number:SetPoint("CENTER",row.circle,"CENTER")
+    row.number=Text(row,"GameFontNormalSmall",0,0,{1,.91,.65})
+    row.number:ClearAllPoints()
+    row.number:SetSize(24,24)
+    row.number:SetPoint("CENTER",row.circle,"CENTER",0,-1)
+    row.number:SetJustifyH("CENTER")
+    row.number:SetJustifyV("MIDDLE")
+    row.number:SetWordWrap(false)
     row.connector=Fill(row,"ARTWORK",.27,.39,.41,.45)
     row.connector:ClearAllPoints(); row.connector:SetPoint("TOPLEFT",19,-34); row.connector:SetWidth(1)
-    row.mode=Text(row,10,42,-10)
-    row.time=Text(row,10,0,0,{.67,.74,.76}); row.time:ClearAllPoints(); row.time:SetPoint("TOPRIGHT",-10,-10)
+    row.mode=Text(row,"GameFontNormalSmall",42,-10,MUTED_INK)
+    row.time=Text(row,"GameFontNormalSmall",0,0,MUTED_INK); row.time:ClearAllPoints(); row.time:SetPoint("TOPRIGHT",-10,-10)
     row.time:SetWidth(58); row.time:SetJustifyH("RIGHT"); row.time:SetWordWrap(false)
-    row.text=Text(row,12,42,-30); row.text:SetWordWrap(true)
+    row.text=Text(row,"GameFontHighlight",42,-30); row.text:SetWordWrap(true)
     row:SetScript("OnClick",function(r)
         local mapID=StepMap(r.step)
         if not InCombatLockdown() and mapID and C_Map.GetMapInfo(mapID) then routes.MapOverlay.map:SetMapID(mapID) end
@@ -137,21 +226,20 @@ function D:Row(index)
     self.rows[index]=row; return row
 end
 
-function D:Update(overlay,force)
+function D:Update(overlay,animate)
     if not routes.point or not overlay.map or not overlay.map:IsShown() or not gps:GetSetting("routesEnabled")
         or gps:GetSetting("routesMap")==false then self:Hide(); return end
     if not self:Ensure(overlay) then return end
     local width=math.floor(math.min(300,math.max(240,overlay.sc:GetWidth()*.32)))
-    local available=math.min(540,overlay.sc:GetHeight()-140)
-    self.compact=available<260 or overlay.sc:GetWidth()<540
+    local available=math.max(0,overlay.sc:GetHeight()-TOP_INSET-BOTTOM_INSET-4)
+    self.compact=available<260 or overlay.sc:GetWidth()<width+self.toggle:GetWidth()+20
     local expanded=gps:GetSetting("routesDirections")~=false and not self.compact
     if not InCombatLockdown() then
-        local level=overlay.card:GetFrameLevel()
+        local level=overlay.top:GetFrameLevel()+10
         if self.frame:GetFrameLevel()~=level then self.frame:SetFrameLevel(level) end
-        if self.toggle:GetFrameLevel()~=level then self.toggle:SetFrameLevel(level) end
+        if self.toggle:GetFrameLevel()~=level+1 then self.toggle:SetFrameLevel(level+1) end
     end
-    self.toggle:SetText(self.compact and "Directions..." or "Directions  >")
-    self.toggle:SetShown(not expanded); self.frame:SetShown(expanded)
+    self:DisplayDrawer(expanded, width, available, animate)
     if not expanded then return end
     local plan,model=routes.plan,routes.model
     if model and model.replan then plan=nil end
@@ -171,7 +259,7 @@ function D:Update(overlay,force)
     self.summary:SetText(summary); self.etaLabel:SetText(caption)
     self.status:SetText(total>0 and math.min(current,total).." / "..total or "")
     self.stepLabel:SetShown(total>0)
-    if not changed and not force and not self.pending then return end
+    if not changed and not self.pending then return end
     local follow=self.plan~=plan or self.current~=current or self.pending
     self.plan,self.current,self.width,self.available=plan,current,width,available
     self.reason,self.titleValue=routes.reason,title
@@ -189,6 +277,13 @@ function D:Update(overlay,force)
     self.content:SetWidth(width-32); self.empty:SetWidth(width-48)
     self.empty:SetText(routes.reason or "Finding the best way to your destination..."); self.empty:SetShown(total==0)
     self.hint:SetShown(total>0)
+    local bodyHeight = available - self.bodyTop - 72
+    local rowHeight = 68
+    if total > 1 then
+        -- Give longer trips room to breathe while keeping short trips compact.
+        local share = math.floor((bodyHeight - (total - 1) * 4) / total)
+        rowHeight = math.max(rowHeight, math.min(share, 48 + total * 20))
+    end
     local y,activeY,used=0,0,0; self.pending=nil
     for i,step in ipairs(plan and plan.steps or {}) do
         local row=self:Row(i)
@@ -199,13 +294,19 @@ function D:Update(overlay,force)
         row.step=step; row:ClearAllPoints(); row:SetPoint("TOPLEFT",self.content,"TOPLEFT",0,-y)
         row:SetWidth(width-32); row.text:SetWidth(width-84)
         row.text:SetText(step.text or step.name or "Travel to next stop")
-        local h=math.max(68,row.text:GetStringHeight()+44)
-        row:SetHeight(h); row:SetAlpha(done and .46 or 1)
-        row.number:SetText(i); row.number:SetTextColor(color[1],color[2],color[3])
-        row.circle:SetVertexColor(color[1],color[2],color[3],active and 1 or .65)
-        row.connector:SetHeight(h-32); row.connector:SetShown(i<total)
+        local naturalHeight=math.max(68,row.text:GetStringHeight()+44)
+        local h=math.max(rowHeight,naturalHeight)
+        local inset=math.floor((h-naturalHeight)/2)
+        row.circle:SetPoint("TOPLEFT",8,-8-inset)
+        row.mode:SetPoint("TOPLEFT",42,-10-inset)
+        row.time:SetPoint("TOPRIGHT",-10,-10-inset)
+        row.text:SetPoint("TOPLEFT",42,-30-inset)
+        row.connector:SetPoint("TOPLEFT",19,-34-inset)
+        row:SetHeight(h); row:SetAlpha(done and .7 or 1)
+        row.number:SetText(i)
+        row.connector:SetHeight(h-32-inset); row.connector:SetShown(i<total)
         row.mode:SetText(active and "NOW · "..(names[style] or "Travel") or names[style] or "Travel")
-        row.mode:SetWidth(width-150); row.mode:SetWordWrap(false); row.mode:SetTextColor(color[1],color[2],color[3])
+        row.mode:SetWidth(width-150); row.mode:SetWordWrap(false); row.mode:SetTextColor(unpack(MUTED_INK))
         row.time:SetText(step.seconds and engine.Journey:FormatTime(step.seconds) or "")
         row.bg:SetShown(active); row.accent:SetShown(active); row.accent:SetColorTexture(color[1],color[2],color[3],1)
         row:Show(); used=i
@@ -215,9 +316,8 @@ function D:Update(overlay,force)
     for i=used+1,#self.rows do self.rows[i]:Hide(); self.rows[i].step=nil end
     self.content:SetHeight(math.max(y>0 and y-4 or 0,total==0 and self.empty:GetStringHeight()+20 or 1))
     -- Short itineraries hug their contents; only long ones need scrolling.
-    local viewport=math.min(self.content:GetHeight(),math.max(48,available-self.bodyTop-72))
+    local viewport=math.min(self.content:GetHeight(),math.max(48,bodyHeight))
     self.height=self.bodyTop+viewport+72
-    self.frame:ClearAllPoints(); self.frame:SetPoint("TOPLEFT",overlay.sc,"TOPLEFT",12,-48)
     self.frame:SetSize(width,self.height)
     self.scroll:ClearAllPoints(); self.scroll:SetPoint("TOPLEFT",12,-self.bodyTop); self.scroll:SetSize(width-32,viewport)
     self.bar:ClearAllPoints(); self.bar:SetPoint("TOPRIGHT",-9,-self.bodyTop); self.bar:SetHeight(viewport)

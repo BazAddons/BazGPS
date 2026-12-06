@@ -115,6 +115,16 @@ function CreateFrame(kind, name, parent, template)
         frame.Text = frame:CreateFontString()
         frame.TitleText = frame:CreateFontString()
     end
+    if template == 'ButtonFrameTemplate' then
+        frame.Inset = CreateFrame('Frame', nil, frame)
+        frame.CloseButton = CreateFrame('Button', nil, frame)
+        function frame:SetTitle(value) self.TitleText:SetText(value) end
+    elseif template == 'LargeSideTabButtonTemplate' then
+        frame:SetSize(43, 55)
+        frame.Icon = frame:CreateTexture()
+        frame.SelectedTexture = frame:CreateTexture()
+        function frame:SetCustomOnMouseUpHandler(fn) self.mouseUp=fn end
+    end
     if template == 'MinimalSliderWithSteppersTemplate' then
         frame.Slider = CreateFrame('Slider', nil, frame)
         frame.Back = CreateFrame('Button', nil, frame)
@@ -122,6 +132,10 @@ function CreateFrame(kind, name, parent, template)
     end
     return frame
 end
+function ButtonFrameTemplate_HidePortrait(frame) frame.noPortrait=true end
+function ButtonFrameTemplate_HideButtonBar(frame) frame.noButtonBar=true end
+function Frame:SetJustifyH(value) self.justifyH=value end
+function Frame:SetJustifyV(value) self.justifyV=value end
 function CreateFont(name) return CreateFrame('Font', name) end
 for _, name in ipairs({'GameFontNormal','GameFontNormalLarge','GameFontNormalSmall',
     'GameFontHighlight','GameFontHighlightSmall','GameFontDisable','ChatFontNormal'}) do

@@ -34,8 +34,10 @@ Conventional `/way`, `/wayb`, `/cway` and `/ttpaste` aliases are available when
 unclaimed. When TomTom is installed, it keeps its aliases; use `/gps way` for
 BazGPS. Pasted `/way` lines work in BazGPS regardless of alias ownership.
 
-The arrow shows distance, estimated travel time while moving, arrival status
-and available super-tracked quest destinations. Manual waypoints take priority
+Choose the fields beneath the arrow under **Arrow → Arrow text**. It starts
+with the instruction or destination and distance, and shows travel status when
+applicable. You can add an ETA, the guide name and, on Forever, the route
+step count or final destination. Manual waypoints take priority
 over automatic quest tracking. Arrow size and position persist across reloads.
 Waypoints are stored separately for each character in `BazGPSDB`.
 
@@ -64,13 +66,13 @@ It sizes itself to the itinerary, emphasizes the destination and ETA, and lists
 numbered travel steps. The current step is highlighted and follows your progress.
 Long itineraries get a slim scrollbar. Click a step to view its map without
 changing your destination. **Recalculate** refreshes the route and **Stop** clears
-guidance. The `<` button collapses the panel; **Directions >** restores it. On a
-very small map, **Directions...** opens the separate itinerary window instead.
+guidance. Click the map-picture tab to slide the parchment drawer open or closed.
+On a very small map the same tab opens the separate itinerary window.
 
 The world map shows teal walking trails, gold flight connections, blue transport
 links and violet portal departure/arrival markers. The current leg animates,
-completed travel fades, and hover markers explain each stop. A compact map card
-shows the destination, next instruction and estimated time. Line and marker
+completed travel fades, and hover markers explain each stop. Directions shows the destination,
+next instruction and estimated time. Line and marker
 sizes remain readable through normal and smooth terrain zoom. **Show route on
 the world map** and **Animate the active route** are separate Routes switches.
 Flight and transport lines show connections, not their exact physical paths.
@@ -95,8 +97,9 @@ Routing attribution and upstream revision: [Routes/Vendor/README.md](Routes/Vend
 Optional **compass line**: enable it under `/gps` > Compass, or use
 `/gps compass`. This is a thin horizontal rule with heading ticks, cardinal
 labels and Blizzard's waypoint or quest marker for the tracked destination, without a background
-band. It shows the target name and distance below the line. Destinations
-behind you sit at the nearest edge and are labelled "behind". In the Compass
+band. Choose the fields below the line under **Compass → Compass text**.
+On Forever you can add the route step count and estimated time. Destinations
+behind you sit at the nearest edge with an optional "behind" label. In the Compass
 tab, turn off **Lock compass** to drag with the left mouse button, then lock
 it to make it click-through. **Scale** resizes the whole display (50–200%),
 including headings and destination text; **Line width** changes its length.

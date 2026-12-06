@@ -211,6 +211,7 @@ check(TomTomCrazyArrow.alpha==0,'suppression resumes after combat')
 function issecretvalue(value) return value==12345 end
 local savedSpeed=GetUnitSpeed
 GetUnitSpeed=function() return 12345 end
+aps:SetSetting('arrowTextETA',true)
 aps:WayCommand('50 40 Secret speed')
 aps:RefreshNavigation()
 check(aps.frame.detail.text=='100 yards','secret speed omits ETA while preserving distance')

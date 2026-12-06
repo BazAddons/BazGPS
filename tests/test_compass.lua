@@ -57,6 +57,52 @@ Setting('compass').set(nil, false); Setting('compass').set(nil, true)
 assert(frame.point[4] == 0 and frame.point[3] == 'TOP')
 Setting('compassLocked').set(nil, true)
 
+-- Each display selects its own fields from the same route target.
+module.displayTarget = {title='Walk to South Gate Outpost', distance=2496, angle=0, route=true,
+    routeStep='Step 2/3', routeETA='~9m 04s', routeTitle='Stormpike\'s Delivery'}
+BazGPS:UpdateCompass(0)
+assert(frame.title:GetText()=='Walk to South Gate Outpost  ·  2496 yd')
+module:RefreshArrowText()
+local arrow = module.frame
+assert(arrow.title:GetText()=='Walk to South Gate Outpost' and arrow.detail:GetText()=='2496 yd')
+assert(not arrow.source:IsShown())
+Setting('arrowTextStep').set(nil,true); Setting('arrowTextETA').set(nil,true)
+assert(arrow.detail:GetText()=='2496 yd  ·  Step 2/3  ·  ~9m 04s')
+assert(frame.title:GetText()=='Walk to South Gate Outpost  ·  2496 yd')
+Setting('arrowTextDestination').set(nil,true); assert(arrow.source:GetText()=="Stormpike's Delivery")
+module.displayTarget.routeTitle='South Gate Outpost'
+module:RefreshArrowText(); assert(not arrow.source:IsShown())
+Setting('arrowTextTitle').set(nil,false)
+assert(arrow.source:GetText()=='South Gate Outpost' and arrow.detail.point[2]==arrow.textAnchor)
+Setting('arrowTextDistance').set(nil,false); Setting('arrowTextStep').set(nil,false); Setting('arrowTextETA').set(nil,false)
+assert(arrow.source.point[2]==arrow.textAnchor and not arrow.detail:IsShown())
+Setting('arrowTextDestination').set(nil,false)
+assert(not arrow.title:IsShown() and not arrow.detail:IsShown() and not arrow.source:IsShown())
+module.previewing=true; module:RefreshArrowText()
+assert(not arrow.title:IsShown() and not arrow.detail:IsShown())
+Setting('arrowTextTitle').set(nil,true); Setting('arrowTextDistance').set(nil,true)
+assert(arrow.title:GetText()=='Walk to the Deeprun Tram' and arrow.detail:GetText()=='140 yd')
+module.previewing=false
+Setting('compassTextStep').set(nil,true); Setting('compassTextETA').set(nil,true)
+assert(frame.title:GetText()=='Walk to South Gate Outpost  ·  2496 yd  ·  Step 2/3  ·  ~9m 04s')
+Setting('compassTextDistance').set(nil,false); Setting('compassTextTitle').set(nil,false)
+assert(frame.title:GetText()=='Step 2/3  ·  ~9m 04s')
+Setting('compassTextStep').set(nil,false); Setting('compassTextETA').set(nil,false)
+assert(frame.title:GetText()=='')
+module.displayTarget = {title='Tram',angle=math.pi,status='Arrived'}
+module.displayTarget.source='zygor'
+Setting('arrowTextGuide').set(nil,true); assert(arrow.source:GetText():find('Zygor') and arrow.detail:GetText()=='Arrived')
+Setting('arrowTextGuide').set(nil,false); Setting('arrowTextStatus').set(nil,false)
+assert(not arrow.detail:IsShown() and not arrow.source:IsShown())
+Setting('arrowTextStatus').set(nil,true)
+Setting('compassTextBehind').set(nil,false)
+assert(frame.title:GetText()=='Arrived')
+Setting('compassTextStatus').set(nil,false); assert(frame.title:GetText()=='')
+for _,key in ipairs({'compassTextTitle','compassTextDistance','compassTextBehind','compassTextStatus'}) do
+    Setting(key).set(nil,true)
+end
+module.displayTarget=nil
+
 -- The full quest log includes unwatched quests, not only the selected one.
 local log = { {isHeader=true}, {questID=7}, {questID=8}, {questID=9},
     {questID=10, isHidden=true}, {questID=11}, {questID=12}, {questID=7} }

@@ -67,15 +67,17 @@ function addon:CreateNavigationFrame()
     frame.arrow:SetTexture(ATLAS)
     self:PaintDirection(frame.arrow, 0)
     frame.arrow:SetPoint("CENTER")
+    frame.textAnchor = frame:CreateTexture(nil, "ARTWORK")
+    frame.textAnchor:SetSize(1, 1)
     frame.title = BazGPS.Skin.Theme.FontString(frame, "OVERLAY", "GameFontNormal")
     frame.title:SetWidth(280)
     frame.title:SetJustifyH("CENTER")
     frame.detail = BazGPS.Skin.Theme.FontString(frame, "OVERLAY", "GameFontHighlightSmall")
     frame.detail:SetWidth(280)
     frame.detail:SetJustifyH("CENTER")
-    frame.detail:SetPoint("TOP", frame.title, "BOTTOM", 0, -3)
     frame.source = BazGPS.Skin.Theme.FontString(frame, "OVERLAY", "GameFontHighlightSmall")
-    frame.source:SetPoint("TOP", frame.detail, "BOTTOM", 0, -4)
+    frame.source:SetWidth(280)
+    frame.source:SetJustifyH("CENTER")
     frame:SetScript("OnUpdate", function(_, elapsed) addon:UpdateArrow(elapsed) end)
     self:ResizeArrow()
     frame:Hide()
@@ -88,8 +90,67 @@ function addon:ResizeArrow()
     local size = self:ArrowSize()
     f:SetSize(size, size * .78)
     f.arrow:SetSize(size, size)
-    f.title:ClearAllPoints()
-    f.title:SetPoint("TOP", f, "CENTER", 0, -size * .27 - 10)
+    f.textAnchor:ClearAllPoints()
+    f.textAnchor:SetPoint("BOTTOM", f, "CENTER", 0, -size * .27 - 10)
+end
+
+local function CaptionLine(region, text, previous, anchor)
+    text = text or ""
+    if (region:GetText() or "") ~= text then region:SetText(text) end
+    if text == "" then
+        if region:IsShown() then region:Hide() end
+        return previous
+    end
+    if region.captionAnchor ~= previous then
+        region:ClearAllPoints()
+        region:SetPoint("TOP", previous, "BOTTOM", 0, previous == anchor and 0 or -3)
+        region.captionAnchor = previous
+    end
+    if not region:IsShown() then region:Show() end
+    return region
+end
+
+local previewWaypoint = { title = "GPS preview", distance = 140 }
+local previewRoute = { title = "Walk to the Deeprun Tram", distance = 140, route = true,
+    routeStep = "Step 1/3", routeETA = "~4m 20s", routeTitle = "Ironforge" }
+
+function addon:RefreshArrowText()
+    local f, target = self.frame, self.displayTarget
+    if self.previewing then target = BazGPS.Routes and previewRoute or previewWaypoint end
+    if not f or not target then return end
+
+    local title = self:GetSetting("arrowTextTitle") and (target.title or "Waypoint")
+    local distance = self:ReadableNumber(target.distance)
+    local status = target.status
+    if not target.route and not status and distance and distance <= 10 then status = "Arrived" end
+    local showStatus = self:GetSetting("arrowTextStatus")
+    local parts = {}
+    if distance and self:GetSetting("arrowTextDistance") and not (showStatus and status == "Arrived") then
+        parts[#parts + 1] = string.format(target.route and "%d yd" or "%d yards", math.floor(distance + .5))
+    end
+    if self:GetSetting("arrowTextStep") then parts[#parts + 1] = target.routeStep end
+    if showStatus and status and status ~= "" then parts[#parts + 1] = status end
+    if self:GetSetting("arrowTextETA") then
+        local eta = target.routeETA
+        if not target.route and distance and not status then
+            local speed = self.previewing and 7 or self:ReadableNumber(GetUnitSpeed("player"))
+            if speed and speed > .5 then
+                local seconds = math.floor(distance / speed)
+                eta = string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+            end
+        end
+        parts[#parts + 1] = eta
+    end
+    local footer
+    if target.routeTitle and self:GetSetting("arrowTextDestination") then
+        local name = target.routeTitle
+        if not title or (title ~= name and title:sub(-#name - 1) ~= " " .. name) then footer = name end
+    elseif target.source == "zygor" and self:GetSetting("arrowTextGuide") then
+        footer = "|cffb8a58aZygor|r"
+    end
+    local last = CaptionLine(f.title, title, f.textAnchor, f.textAnchor)
+    last = CaptionLine(f.detail, table.concat(parts, "  ·  "), last, f.textAnchor)
+    CaptionLine(f.source, footer, last, f.textAnchor)
 end
 
 function addon:TogglePreview()
@@ -102,8 +163,6 @@ function addon:UpdateArrow(elapsed)
     if self.previewing then
         self.previewAngle = (self.previewAngle or 0) + elapsed * .8
         self:PaintDirection(self.frame.arrow, self.previewAngle)
-        self.frame.title:SetText("GPS preview")
-        self.frame.detail:SetText("Shift-drag to move | /gps preview to close")
         return
     end
     if self.updateElapsed >= .05 then

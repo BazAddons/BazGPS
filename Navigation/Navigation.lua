@@ -139,7 +139,9 @@ function addon:RefreshNavigation()
     if not f then return end
     if self.previewing then
         if BazGPS.Routes then BazGPS.Routes:Stop() end
-        f.source:SetText(""); f:Show(); return
+        self:RefreshArrowText()
+        f:Show()
+        return
     end
     local point = self:GetActiveWaypoint() or (self.questExplicit and self.questTarget)
     local target
@@ -161,22 +163,7 @@ function addon:RefreshNavigation()
     self.displayTarget = target
     if not target then f:Hide(); return end
     f:Show()
-    f.title:SetText(target.title or "Waypoint")
-    f.source:SetText(target.routeTitle or (target.source == "zygor" and "|cffb8a58aZygor|r" or ""))
-    local status = target.status
-    local distance = self:ReadableNumber(target.distance)
-    if not status then
-        if distance and distance <= 10 then status = "Arrived"
-        elseif distance then
-            status = string.format("%d yards", math.floor(distance + .5))
-            local speed = self:ReadableNumber(GetUnitSpeed("player"))
-            if speed and speed > .5 then
-                local seconds = math.floor(distance / speed)
-                status = status .. string.format("  %d:%02d", math.floor(seconds / 60), seconds % 60)
-            end
-        else status = "" end
-    end
-    f.detail:SetText(status)
+    self:RefreshArrowText()
 end
 
 function addon:InitializeNavigation()

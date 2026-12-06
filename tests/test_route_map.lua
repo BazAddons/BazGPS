@@ -2,6 +2,8 @@
 local routes, gps = BazGPS.Routes, BazGPS:GetModule('GPS')
 local M, engine = routes.MapOverlay, routes.engine
 local Frame = getmetatable(CreateFrame()).__index
+local D = routes.Directions
+C_Texture = C_Texture or {GetAtlasInfo=function() return {} end}
 local combat, scale, cx, cy, playerX, playerY = false, .8, .5, .5, .2, .3
 InCombatLockdown = function() return combat end
 GameTooltip={SetOwner=function(self,owner) self.owner=owner end,IsOwned=function(self,owner) return self.owner==owner end,
@@ -79,9 +81,9 @@ BazGPSDB.routesEnabled=true
 assert(BazGPSDB.routesMap and BazGPSDB.routesMapAnimate and M.events)
 combat=true; M:Tick(.05); assert(not M.frame, 'late creation waits out combat')
 combat=false; M:Tick(.05)
-assert(M.frame:IsShown() and M.card:IsShown() and M.frame.alpha==.9)
+assert(M.frame:IsShown() and D.frame:IsShown() and M.frame.alpha==.9)
 assert(M.usedLines>0 and M.usedBadges>0 and #M.pieces==3, 'walking and flights, but no cross-continent chord or portal line')
-assert(M.card.title:GetText()=='Lakeshire' and M.card.eta:GetText()=='~10m 00s')
+assert(D.title:GetText()=='Lakeshire' and D.summary:GetText()=='~10m 00s')
 assert(M.top:GetFrameLevel()<quest:GetFrameLevel(), 'route markers stay below interactive quest pins')
 for i=1,M.usedBadges do assert(M.badges[i].mouseMotion and not M.badges[i].mouseClicks) end
 local originalPieces=M.pieces
@@ -95,7 +97,7 @@ for i=1,M.usedLines do if M.lines[i][2].color[4]==.22 then faded=true end end
 assert(faded, 'walking already behind the player is faded')
 
 -- Freeze the actual drawing commands for a standalone visual QA render.
-RouteOverlayPreview={lines={},markers={},title=M.card.title.text,detail=M.card.detail.text,eta=M.card.eta.text}
+RouteOverlayPreview={lines={},markers={},title=D.title.text,detail=D.rows[1].text.text,eta=D.summary.text}
 for i=1,M.usedLines do for _,line in ipairs(M.lines[i]) do
     table.insert(RouteOverlayPreview.lines,{texture=line.texture,start=line.start,finish=line.finish,uv=line.uv,color=line.color,thickness=line.thickness})
 end end
@@ -130,14 +132,14 @@ assert(flightColor:find('LineDash',1,true), 'the active flight now animates')
 local badge=M.badges[1]; badge.scripts.OnEnter()
 playerX=playerX+.001; M:Tick(.05)
 assert(M.hovered==badge and GameTooltip.shown, 'movement preserves a stationary hover tooltip')
-assert(M.hovered==badge); map:Hide(); assert(not M.frame:IsShown() and not M.card:IsShown() and not M.hovered)
+assert(M.hovered==badge); map:Hide(); assert(not M.frame:IsShown() and not D.frame:IsShown() and not M.hovered)
 map:Show(); M:Tick(.05); assert(M.frame:IsShown())
 local settings={}; for _,e in ipairs(BazGPS.settingsSpec.entries) do settings[e.key]=e end
 settings.routesMapAnimate.set(nil,false); M:Tick(.05)
 assert(#M.marching==0 and routes.plan==plan, 'reduced motion is visual only')
 local phase=M.phase; M:Tick(.3); assert(M.phase==phase)
 settings.routesMap.set(nil,false); assert(not M.frame:IsShown())
-M:Tick(.05); assert(not M.card:IsShown() and routes.plan==plan)
+M:Tick(.05); assert(not D.frame:IsShown() and routes.plan==plan)
 settings.routesMap.set(nil,true); M:Tick(.05); assert(M.frame:IsShown())
 map.id=2; map:OnMapChanged(); assert(not M.frame:IsShown())
 M:Tick(.05)
@@ -149,7 +151,7 @@ for i=1,30 do M:Tick(.05) end
 assert(#M.lines<20 and #M.badges<15, 'reopening and changing maps reuse bounded pools')
 combat=true; scale=1.5; M:Tick(.05); combat=false; M:Tick(.05)
 routes.model={finished=true}; M:Tick(.05)
-assert(M.card.detail.text=='Arrived at your destination' and not M.beacon:IsShown())
+assert(D.summary.text=='Arrived' and not M.beacon:IsShown())
 -- A long route gets a bounded pool and reserves its budget for the current leg.
 local many={}
 for i=1,1400 do many[i]=P(i%2==0 and .1 or .9,.2+i*.0001) end
@@ -158,40 +160,56 @@ routes.model={index=2,total=2,step=plan.steps[2],remaining=120}
 BazGPSDB.routesMapAnimate=true; scale=.8; M:Tick(.05)
 assert(M.usedLines==1200 and #M.lines==1200, 'long routes are capped')
 assert(M.marching[1][1].texture:find('LineDash',1,true), 'the current leg keeps priority over completed trails')
-routes:Stop(); assert(not M.frame:IsShown() and not M.card:IsShown(), 'clearing navigation immediately clears the overlay')
+routes:Stop(); assert(not M.frame:IsShown() and not D.frame:IsShown(), 'clearing navigation immediately clears the overlay')
 routes.point={map=1,x=.4,y=.5,title='New destination'}; routes.reason='Planning route...'
-M:Tick(.05); assert(not M.frame:IsShown() and M.card:IsShown(), 'planning never displays stale route geometry')
+M:Tick(.05); assert(not M.frame:IsShown() and D.frame:IsShown(), 'planning never displays stale route geometry')
 routes:Fail('No route'); assert(not M.frame:IsShown())
-routes.point=nil; M:Tick(.05); assert(not M.card:IsShown())
+routes.point=nil; M:Tick(.05); assert(not D.frame:IsShown())
 
 -- Directions follow real plan state, without changing native canvas geometry.
-local D=routes.Directions
 assert(not D.frame:IsShown() and not D.toggle:IsShown())
 local canvasW,canvasH=sc.Child:GetWidth(),sc.Child:GetHeight()
 routes.point={map=1,x=.85,y=.85,title='Lakeshire'}; routes.plan=plan; routes.reason=nil
 routes.model={index=1,total=5,step=plan.steps[1],remaining=600}
 M:Tick(.05)
-assert(D.frame:IsShown() and not D.toggle:IsShown() and #D.rows>=5)
+assert(D.frame:IsShown() and D.toggle:IsShown() and #D.rows>=5)
 assert(D.rows[1].bg:IsShown() and not D.rows[2].bg:IsShown())
 assert(D.rows[2].time:GetText()==engine.Journey:FormatTime(120))
 assert(D.scroll:GetVerticalScrollRange()>0, 'long itinerary scrolls within its panel')
 assert(D.bar:IsShown() and D.scroll.template==nil, 'only an overflowing itinerary shows the slim scroll control')
 D.bar:SetValue(30); assert(D.scroll:GetVerticalScroll()==30)
-D.scroll.scripts.OnMouseWheel(D.scroll,-2)
+D.scroll.scripts.OnMouseWheel(D.scroll,-1)
 local offset=D.scroll:GetVerticalScroll()
 routes.model.remaining=599; M:Tick(.05)
 assert(D.scroll:GetVerticalScroll()==offset, 'ETA refresh does not steal manual scroll position')
 routes.model.index=4; routes.model.step=plan.steps[4]; M:Tick(.05)
 assert(D.rows[4].bg:IsShown() and D.rows[1].alpha<1 and D.scroll:GetVerticalScroll()>offset)
 assert(D.status:GetText()=='4 / 5')
-D.close:Click(); assert(not D.frame:IsShown() and D.toggle:IsShown() and BazGPSDB.routesDirections==false)
+local function clickTab() D.toggle.mouseUp(D.toggle, "LeftButton", true) end
+local function advance(dt) D.clip:GetScript("OnUpdate")(D.clip, dt) end
+D.close:Click()
+advance(.11)
+local halfway=D.frame.point[4]
+assert(halfway<0 and halfway>-D.width and D.frame:IsShown(), "drawer slides as the tab moves with it")
+assert(D.toggle.point[2]==D.frame)
+clickTab(); advance(.05)
+assert(D.frame.point[4]>halfway, "another click reverses an in-flight slide")
+clickTab(); advance(.23)
+assert(not D.frame:IsShown() and D.toggle:IsShown() and BazGPSDB.routesDirections==false)
+assert(D.frame.point[4]+D.width<=0 and not D.clip:GetScript("OnUpdate"))
 assert(routes.plan==plan and routes.model.index==4)
-D.toggle:Click(); assert(D.frame:IsShown() and BazGPSDB.routesDirections)
-sc:SetWidth(500); M:Tick(.05); assert(not D.frame:IsShown() and D.toggle:IsShown())
-D.toggle:Click(); assert(routes.window:IsShown(), 'small maps can still open the itinerary'); routes.window:Hide()
+clickTab(); advance(.23); assert(D.frame:IsShown() and BazGPSDB.routesDirections and D.frame.point[4]==0)
+sc:SetWidth(500); M:Tick(.05); assert(D.frame:IsShown())
+sc:SetWidth(270); M:Tick(.05); assert(not D.frame:IsShown() and D.toggle:IsShown())
+clickTab(); assert(routes.window:IsShown(), 'small maps can still open the itinerary'); routes.window:Hide()
 sc:SetWidth(800); M:Tick(.05); assert(D.frame:IsShown())
 sc:SetHeight(300); M:Tick(.05); assert(not D.frame:IsShown())
 sc:SetHeight(533.333333); M:Tick(.05); assert(D.frame:IsShown())
+sc:SetHeight(1000); M:Tick(.05)
+assert(D.height>800 and D.height<=1000-48-44 and not D.bar:IsShown(), "five steps use the tall map and fit without scrolling")
+assert(D.frame.template=="ButtonFrameTemplate" and D.frame.noPortrait and D.toggle.template=="LargeSideTabButtonTemplate")
+assert(D.rows[1].number.justifyH=="CENTER" and D.rows[1].number.justifyV=="MIDDLE" and D.rows[1].number.point[2]==D.rows[1].circle)
+sc:SetHeight(533.333333); M:Tick(.05)
 assert(sc.Child:GetWidth()==canvasW and sc.Child:GetHeight()==canvasH)
 function map:SetMapID(id) self.id=id; self:OnMapChanged() end
 D.rows[3]:Click(); assert(map.id==2 and routes.plan==plan and routes.model.index==4)
@@ -215,7 +233,7 @@ routes.model={index=1,total=1,step=plan.steps[1],remaining=129}
 M:Tick(.05)
 assert(D.height<300 and not D.bar:IsShown(), 'one-step routes fit their contents without empty space or scrollbar')
 assert(D.scroll:GetHeight()==D.content:GetHeight() and D.scroll:GetVerticalScroll()==0)
-assert(D.recalculate.template==nil and D.stop.template==nil, 'controls avoid native red button skins')
+assert(D.recalculate.template=='UIPanelButtonTemplate' and D.stop.template=='UIPanelButtonTemplate', 'actions use the native button skin')
 map:Hide(); assert(not D.frame:IsShown() and not D.toggle:IsShown())
 map:Show(); M:Tick(.05); D.stop:Click()
 assert(not routes.point and not D.frame:IsShown() and not D.toggle:IsShown())

@@ -188,13 +188,11 @@ function routes:Target(point, fallback)
             target.bearing, target.distance = gps:VectorToPoint({ map = from.mapID, x = from.x, y = from.y })
         end
     end
-    local status = "Step " .. model.index .. "/" .. model.total
-    if model.phase == "flying" then status = status .. "  ·  In flight"
-    elseif model.phase == "underway" then status = status .. "  ·  Aboard transport"
-    elseif model.kind == "ability" then status = status .. "  ·  Use manually"
-    elseif model.kind == "walk" and target.distance then status = status .. string.format("  ·  %d yd", target.distance + .5) end
-    if model.remaining then status = status .. "  ·  ~" .. engine.Journey:FormatTime(model.remaining) end
-    target.status = status
+    target.routeStep = "Step " .. model.index .. "/" .. model.total
+    if model.phase == "flying" then target.status = "In flight"
+    elseif model.phase == "underway" then target.status = "Aboard transport"
+    elseif model.kind == "ability" then target.status = "Use manually" end
+    if model.remaining then target.routeETA = "~" .. engine.Journey:FormatTime(model.remaining) end
     return target
 end
 

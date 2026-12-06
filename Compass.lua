@@ -124,6 +124,25 @@ function host:CreateCompass()
     return frame
 end
 
+local function CompassCaption(target, delta)
+    if not target then return "" end
+    local parts = {}
+    if addon:GetSetting("compassTextTitle") and target.title ~= "" then parts[#parts + 1] = target.title end
+    local distance = addon:ReadableNumber(target.distance)
+    if distance and addon:GetSetting("compassTextDistance") then
+        parts[#parts + 1] = string.format("%d yd", math.floor(distance + .5))
+    end
+    if addon:GetSetting("compassTextBehind") and delta and math.abs(delta) > PI / 2 then
+        parts[#parts + 1] = "behind"
+    end
+    if target.route and addon:GetSetting("compassTextStep") then parts[#parts + 1] = target.routeStep end
+    if addon:GetSetting("compassTextStatus") and target.status and target.status ~= "" then
+        parts[#parts + 1] = target.status
+    end
+    if target.route and addon:GetSetting("compassTextETA") then parts[#parts + 1] = target.routeETA end
+    return table.concat(parts, "  ·  ")
+end
+
 function host:UpdateCompass(elapsed)
     local frame = self.compassFrame
     if not frame or not frame:IsShown() then return end
@@ -168,12 +187,7 @@ function host:UpdateCompass(elapsed)
         frame.marker:SetAlpha(math.abs(delta) > PI / 2 and .55 or 1)
     end
     self:LayoutCompassQuests(frame, facing, elapsed, target, delta)
-    local text = target and target.title or ""
-    local distance = target and addon:ReadableNumber(target.distance)
-    if distance then text = text .. string.format("  ·  %d yd", math.floor(distance + .5)) end
-    if delta and math.abs(delta) > PI / 2 then text = text .. "  ·  behind" end
-    if target and target.status then text = text .. "  ·  " .. target.status end
-    frame.title:SetText(text)
+    frame.title:SetText(CompassCaption(target, delta))
     self:UpdateCompassPreview(elapsed)
 end
 
