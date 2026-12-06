@@ -33,6 +33,12 @@ C_Map.GetWorldPosFromMapPos=function(id,point)
     return info.instance,CreateVector2D(info.north+v*info.dn,info.west+u*info.dw)
 end
 local cursorX,cursorY,combat,openmap=400,400,false,false
+local Frame = getmetatable(CreateFrame()).__index
+function Frame:SetFrameLevel(value)
+    assert(not combat, 'frame levels must wait for combat to end')
+    self.frameLevel = value
+end
+function Frame:GetFrameLevel() return self.frameLevel or 1 end
 GetCursorPosition=function() return cursorX,cursorY end
 InCombatLockdown=function() return combat end
 C_AddOns={IsAddOnLoaded=function(name) return name=='OpenMap' and openmap end}
@@ -93,17 +99,34 @@ function map:GetMapID() return self.id end
 function map:OnMapChanged() end
 function map:OnCanvasScaleChanged() self.scaleNotices=(self.scaleNotices or 0)+1 end
 function map:OnCanvasPanChanged() self.panNotices=(self.panNotices or 0)+1 end
-local levels={values={}}
+local levels={values={PIN_FRAME_LEVEL_MAP_EXPLORATION=2001,PIN_FRAME_LEVEL_ACTIVE_QUEST=2002}}
+function levels:Insert(key, target)
+    assert(not self.values[key])
+    -- Native definitions above the default level move when a layer is inserted.
+    for name, value in pairs(self.values) do
+        if value >= target then self.values[name] = value + 1 end
+    end
+    self.values[key] = target
+    return true
+end
 function levels:InsertFrameLevelAbove(key,relative,range)
     assert(relative=='PIN_FRAME_LEVEL_MAP_EXPLORATION' and range==1)
-    self.values[key]=1001; return true
+    return self:Insert(key, self.values[relative] + 1)
 end
 function levels:InsertFrameLevelBelow(key,relative,range)
     assert(relative=='PIN_FRAME_LEVEL_MAP_EXPLORATION' and range==1)
-    self.values[key]=999; return true
+    return self:Insert(key, self.values[relative])
 end
 function levels:GetValidFrameLevel(key) return assert(self.values[key]) end
 function map:GetPinFrameLevelsManager() return levels end
+local nativeExploration, nativeQuest = CreateFrame('Frame',nil,sc.Child), CreateFrame('Frame',nil,sc.Child)
+function nativeExploration:ApplyFrameLevel() self:SetFrameLevel(levels:GetValidFrameLevel('PIN_FRAME_LEVEL_MAP_EXPLORATION')) end
+function nativeQuest:ApplyFrameLevel() self:SetFrameLevel(levels:GetValidFrameLevel('PIN_FRAME_LEVEL_ACTIVE_QUEST')) end
+function map:ExecuteOnAllPins(callback)
+    callback(nativeExploration); callback(nativeQuest)
+end
+local function refreshNativePins() map:ExecuteOnAllPins(function(pin) pin:ApplyFrameLevel() end) end
+refreshNativePins()
 map.id=1429
 local nativeWheel=0
 sc:SetScript('OnMouseWheel',function() nativeWheel=nativeWheel+1 end)
@@ -145,6 +168,11 @@ assert(M.exploration:IsShown() and #M.explorationTextures == startupPoolSize)
 toggle.set(nil,true)
 sc:CreateZoomLevels()
 assert(M.active and M.exploration:IsShown(), 'both map features recover after nested layout initialization')
+assert(nativeQuest:GetFrameLevel()==levels:GetValidFrameLevel('PIN_FRAME_LEVEL_ACTIVE_QUEST'), 'new artwork immediately reapplies native pin levels')
+refreshNativePins()
+assert(M.exploration:GetFrameLevel() < nativeExploration:GetFrameLevel(), 'reveal stays below native exploration')
+assert(nativeExploration:GetFrameLevel() < M.terrain:GetFrameLevel(), 'terrain covers explored parchment')
+assert(M.terrain:GetFrameLevel() < nativeQuest:GetFrameLevel(), 'inserting artwork preserves visible quest pins')
 sc.reenterLayout = false
 BazGPSDB.removeFogOfWar = false; M:RefreshExploration()
 M.reveal = startupReveal
@@ -185,6 +213,14 @@ assert(tile.uv[1]>=0 and tile.uv[2]<=1 and tile.uv[3]>=0 and tile.uv[4]<=1)
 local count=#M.texturePool
 for i=1,20 do M:Update(.016) end
 assert(#M.texturePool==count and M.tileTextures[key]==tile) -- reuse stable tiles
+-- A later artwork registration (including enabling fog reveal after terrain)
+-- moves native levels. Panning/reacquiring native pins must not cover terrain.
+levels:InsertFrameLevelBelow('TEST_LATE_ARTWORK','PIN_FRAME_LEVEL_MAP_EXPLORATION',1)
+refreshNativePins()
+M:Update(.2)
+assert(nativeExploration:GetFrameLevel() < M.terrain:GetFrameLevel(), 'late artwork must not leave parchment above terrain')
+assert(M.terrain:GetFrameLevel() < nativeQuest:GetFrameLevel())
+assert(#M.texturePool==count and M.tileTextures[key]==tile, 'reordering must preserve terrain tiles and their fade')
 -- Missing files keep the painted map underneath instead of a green placeholder.
 function tile:IsObjectLoaded() return false end
 M:Update(.016); assert(tile.alpha==0)
@@ -260,6 +296,15 @@ assert(t4.point[4]==264 and t4.point[5]==-272 and masks[t4])
 assert(#explored==1) -- never mutate Blizzard's returned explored set
 local poolSize=#M.explorationTextures
 M:RefreshExploration(); assert(#M.explorationTextures==poolSize)
+-- Layout changes can alter a plain child frame's level without changing the
+-- map/art cache stamp. Repair the order without rebuilding the texture pool.
+M.exploration:SetFrameLevel(nativeQuest:GetFrameLevel()+10)
+M:RefreshExploration()
+assert(M.exploration:GetFrameLevel() < nativeExploration:GetFrameLevel())
+assert(#M.explorationTextures==poolSize and M.explorationTextures[1]==t1)
+M.exploration:SetFrameLevel(nativeQuest:GetFrameLevel()+10)
+M:Update(.1)
+assert(M.exploration:GetFrameLevel() < nativeExploration:GetFrameLevel(), 'fog-only mode also follows frame levels')
 function t1:IsObjectLoaded() return false end
 M:RefreshExploration(true); assert(t1.alpha==0 and M.explorationWaiting)
 function t1:IsObjectLoaded() return true end

@@ -47,6 +47,7 @@ function M:RefreshExploration(force)
         if self.explorationMap ~= mapID then self:HideExploration() end
         return
     end
+    self:RefreshArtworkFrameLevels()
     if not C_Map.GetMapArtID or not C_MapExplorationInfo or not C_MapExplorationInfo.GetExploredMapTextures then
         return self:HideExploration()
     end
@@ -81,8 +82,8 @@ function M:RefreshExploration(force)
         self.exploration:SetAllPoints(sc.Child)
         self.exploration:EnableMouse(false)
         self.explorationTextures = {}
+        self:RefreshArtworkFrameLevels(true)
     end
-    self.exploration:SetFrameLevel(levels:GetValidFrameLevel(LEVEL))
     self.exploration:SetAlpha(map.GetGlobalAlpha and map:GetGlobalAlpha() or 1)
     local used, sx, sy = 0, cw / width, ch / height
     -- Stable piece order keeps transparent parchment edges deterministic.

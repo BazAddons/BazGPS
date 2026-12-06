@@ -1,5 +1,6 @@
 # 012-preview
 
+- Keep terrain above explored and revealed map artwork when layer registration or layout changes, preventing opaque parchment patches at close zoom.
 - Fixed fog-of-war removal querying uninitialized zoom levels when first opening or resizing the world map.
 - Reduced the compass gravestone icon slightly to balance it with quest markers.
 - Added a Forever-only Routes tab with named-place search, travel preferences, and the current itinerary.

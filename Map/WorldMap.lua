@@ -112,6 +112,7 @@ function M:Wheel(delta)
 end
 
 function M:Update(elapsed)
+    self:RefreshArtworkFrameLevels()
     self:UpdateExplorationLoads()
     if not self.active or not self.map:IsShown() then return end
     if self.map:GetMapID() ~= self.geometry.mapID then self.anim = nil; self:Configure(); return end

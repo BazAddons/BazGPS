@@ -3,6 +3,32 @@
 -- Copyright (c) 2026 OpenMap contributors. See LICENSE-OpenMap.txt.
 local M = BazGPS.WorldMap
 local MAX_TILES = 128
+local TERRAIN_LEVEL = "PIN_FRAME_LEVEL_BAZGPS_TERRAIN"
+local REVEAL_LEVEL = "PIN_FRAME_LEVEL_BAZGPS_REVEAL"
+
+local function SyncFrameLevel(frame, levels, key)
+    if not frame then return end
+    local level = levels:GetValidFrameLevel(key)
+    if frame:GetFrameLevel() ~= level then frame:SetFrameLevel(level) end
+end
+
+local function ReapplyPinFrameLevel(pin)
+    if pin.ApplyFrameLevel then pin:ApplyFrameLevel() end
+end
+
+function M:RefreshArtworkFrameLevels(reapplyPins)
+    if not self.map or not self.map:IsShown() or InCombatLockdown() then return end
+    local levels = self.map:GetPinFrameLevelsManager()
+    if not levels then return end
+    -- Inserting a definition renumbers existing layers. Our plain frames do
+    -- not participate in Blizzard's pin refresh, and layout can move them too.
+    -- Resolve the current levels, even when the artwork itself is cached.
+    if reapplyPins and self.map.ExecuteOnAllPins then
+        self.map:ExecuteOnAllPins(ReapplyPinFrameLevel)
+    end
+    SyncFrameLevel(self.exploration, levels, REVEAL_LEVEL)
+    SyncFrameLevel(self.terrain, levels, TERRAIN_LEVEL)
+end
 
 function M:HideTerrain()
     if self.terrain then self.terrain:Hide() end
@@ -16,14 +42,12 @@ function M:CreateTerrain()
     local levels = self.map:GetPinFrameLevelsManager()
     if not levels then return false end
     -- Insert one artwork layer below the game's quest/player/pin layers.
-    if not levels:InsertFrameLevelAbove("PIN_FRAME_LEVEL_BAZGPS_TERRAIN", "PIN_FRAME_LEVEL_MAP_EXPLORATION", 1) then return false end
-    local level = levels:GetValidFrameLevel("PIN_FRAME_LEVEL_BAZGPS_TERRAIN")
-    if not level then return false end
+    if not levels:InsertFrameLevelAbove(TERRAIN_LEVEL, "PIN_FRAME_LEVEL_MAP_EXPLORATION", 1) then return false end
     self.terrain = CreateFrame("Frame", nil, self.sc.Child)
     self.terrain:SetAllPoints(self.sc.Child)
-    self.terrain:SetFrameLevel(level)
     self.terrain:EnableMouse(false)
     self.texturePool = {}
+    self:RefreshArtworkFrameLevels(true)
     return true
 end
 
