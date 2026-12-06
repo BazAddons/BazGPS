@@ -7,6 +7,19 @@ Navigation calculations, waypoint storage and the 108-direction arrow renderer
 are owned by this addon. It points directly at a destination; it does not
 calculate routes around terrain or choose transport connections.
 
+## Screenshots
+
+Gameplay on Forever. These images are crops of actual gameplay screenshots.
+
+![Compass navigation](Media/bazgps-compass.png)
+
+![Waypoint arrow and distance](Media/bazgps-arrow.png)
+
+[Smooth terrain world map](Media/bazgps-terrain-map.png) ·
+[Terrain map beside Blizzard's quest log](Media/bazgps-map-and-quest-log.png)
+
+## Using BazGPS
+
 - `/gps` or `/bazgps`: settings (also available in Blizzard's addon settings).
 - `/gps way 42 65 Destination`: navigate in the current zone.
 - `/gps way Elwynn Forest 42 65 Destination`: navigate in a named zone.
