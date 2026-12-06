@@ -1,28 +1,21 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
+local _, private = ...
 local host, routes = BazGPS, BazGPS.Routes
 if not routes then return end
 local gps, engine = host:GetModule("GPS"), routes.engine
+local List = private.ParchmentList
 local D = { rows = {} }
 routes.Directions = D
 gps.config.defaults.routesDirections = true
 local TOP_INSET, BOTTOM_INSET = 48, 44
 local TAB_TOP = 28
 local SLIDE_SECONDS = .22
-local INK = {.14, .08, .035}
-local MUTED_INK = {.29, .19, .11}
+local MUTED_INK = List.mutedInk
 local GOLD = {1, .82, .36}
 local CREAM = {1, .94, .81}
 local names = { foot="Walk", flight="Flight", boat="Transport", ability="Portal / spell" }
 
-local function Text(parent, font, x, y, color)
-    local text = parent:CreateFontString(nil, "OVERLAY", font)
-    text:SetPoint("TOPLEFT", x, y)
-    text:SetJustifyH("LEFT")
-    text:SetJustifyV("TOP")
-    text:SetShadowOffset(0, 0)
-    text:SetTextColor(unpack(color or INK))
-    return text
-end
+local Text = List.Text
 
 local function Fill(parent, layer, r,g,b,a)
     local t=parent:CreateTexture(nil,layer); t:SetAllPoints(); t:SetColorTexture(r,g,b,a); return t
@@ -107,27 +100,13 @@ function D:Ensure(overlay)
     self.clip:SetClipsChildren(true)
     self.clip:EnableMouse(false)
 
-    local f = CreateFrame("Frame", "BazGPSMapDirections", self.clip, "ButtonFrameTemplate")
-    self.frame = f
-    f:EnableMouse(true)
+    local f, page = List.Frame("BazGPSMapDirections", self.clip, "Directions")
+    self.frame, self.page = f, page
     f:SetClampedToScreen(false)
     f:SetMovable(false)
-    ButtonFrameTemplate_HidePortrait(f)
-    ButtonFrameTemplate_HideButtonBar(f)
-    f.Inset:Hide()
-    local heading = f.TitleContainer and f.TitleContainer.TitleText or f.TitleText
-    if heading then heading:SetText("Directions") else f:SetTitle("Directions") end
     self.close = f.CloseButton
     self.close:SetScript("OnClick", function() D:SetExpanded(false) end)
 
-    local page = f:CreateTexture(nil, "ARTWORK")
-    self.page = page
-    page:SetPoint("BOTTOMRIGHT", -6, 6)
-    if C_Texture.GetAtlasInfo("QuestDetailsBackgrounds") then
-        page:SetAtlas("QuestDetailsBackgrounds")
-    else
-        page:SetColorTexture(.78, .64, .43, 1)
-    end
     self.title = Text(f, "GameFontNormalLarge", 18, -39, GOLD)
     self.title:SetWordWrap(true)
     self.summary = Text(f, "GameFontNormalLarge", 18, 0, CREAM)
@@ -140,13 +119,7 @@ function D:Ensure(overlay)
     self.stepLabel:SetText("steps")
     self.track=Fill(f,"OVERLAY",.35,.23,.09,.5); self.track:ClearAllPoints(); self.track:SetHeight(2)
     self.progress=Fill(f,"OVERLAY",.48,.28,.06,1); self.progress:ClearAllPoints(); self.progress:SetHeight(2)
-    self.scroll=CreateFrame("ScrollFrame",nil,f); self.scroll:EnableMouseWheel(true)
-    self.bar=CreateFrame("EventFrame",nil,f,"MinimalScrollBar")
-    self.bar:SetPoint("TOPLEFT",self.scroll,"TOPRIGHT",4,0)
-    self.bar:SetPoint("BOTTOMLEFT",self.scroll,"BOTTOMRIGHT",4,0)
-    ScrollUtil.InitScrollFrameWithScrollBar(self.scroll,self.bar)
-    self.scroll:SetPanExtent(48)
-    self.content=CreateFrame("Frame",nil,self.scroll); self.content:SetSize(220,1); self.scroll:SetScrollChild(self.content)
+    self.scroll, self.bar, self.content = List.Scroll(f, 48)
     self.empty=Text(self.content,"GameFontHighlight",8,-8); self.empty:SetWordWrap(true)
     self.recalculate=Button(f,"Recalculate",140,function() routes:Invalidate(); gps:RefreshNavigation() end)
     self.recalculate:SetPoint("BOTTOMLEFT",12,12)
@@ -177,11 +150,7 @@ end
 function D:Row(index)
     if self.rows[index] then return self.rows[index] end
     if InCombatLockdown() then return end
-    local row=CreateFrame("Button",nil,self.content); row:RegisterForClicks("LeftButtonUp")
-    row.bg=Fill(row,"BACKGROUND",1,.78,.32,.30)
-    row.bg:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-    row.bg:SetVertexColor(1,.77,.34,.6)
-    row.hover=Fill(row,"HIGHLIGHT",1,1,1,.18); row.hover:Hide()
+    local row = List.Row(self.content)
     row.accent=Fill(row,"BORDER",.22,.93,.82,1)
     row.accent:ClearAllPoints(); row.accent:SetPoint("TOPLEFT"); row.accent:SetPoint("BOTTOMLEFT"); row.accent:SetWidth(2)
     row.circle=row:CreateTexture(nil,"ARTWORK"); row.circle:SetAtlas("UI-QuestPoi-QuestNumber")
@@ -204,9 +173,6 @@ function D:Row(index)
         local mapID=StepMap(r.step)
         if not InCombatLockdown() and mapID and C_Map.GetMapInfo(mapID) then routes.MapOverlay.map:SetMapID(mapID) end
     end)
-    row:SetScript("OnEnter",function(r) r.hover:Show() end)
-    local function Leave(r) r.hover:Hide() end
-    row:SetScript("OnLeave",Leave); row:SetScript("OnHide",Leave)
     self.rows[index]=row; return row
 end
 

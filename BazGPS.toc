@@ -26,6 +26,7 @@ CompassTracking.lua
 Compass.lua
 CompassPreview.lua
 CompassQuests.lua
+ParchmentList.lua
 CompassActions.lua
 Data/ForeverDungeons.lua
 Data/ForeverServices.lua

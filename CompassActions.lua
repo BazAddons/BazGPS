@@ -1,5 +1,9 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
+local _, private = ...
 local host, gps = BazGPS, BazGPS:GetModule("GPS")
+local List = private.ParchmentList
+local PICKER_WIDTH, LIST_TOP, LIST_BOTTOM = 240, 29, 9
+local MAX_LIST_HEIGHT = 160
 
 local function Coordinates(map, x, y)
     return gps:ReadableNumber(map) and map > 0 and gps:ReadableNumber(x) and gps:ReadableNumber(y)
@@ -70,6 +74,56 @@ local function Snapshot(target)
     return copy
 end
 
+local function CreatePicker()
+    local picker, page = List.Frame("BazGPSCompassDestinationPicker", UIParent, "Choose destination")
+    picker:SetFrameStrata("DIALOG")
+    picker:SetClampedToScreen(true)
+    picker.CloseButton:SetScript("OnClick", function() picker:Hide() end)
+    UISpecialFrames[#UISpecialFrames+1] = picker:GetName()
+    page:SetPoint("TOPLEFT", 6, -24)
+    picker.rows = {}
+    picker.scroll, picker.bar, picker.content = List.Scroll(picker, 30)
+    picker.scroll:SetPoint("TOPLEFT", 9, -LIST_TOP)
+    return picker
+end
+
+local function ChoiceRow(picker)
+    local row = List.Row(picker.content)
+    row.title = List.Text(row, "GameFontHighlight", 6, -3)
+    row.title:SetWordWrap(true)
+    row.title:SetNonSpaceWrap(true)
+    row.category = List.Text(row, "GameFontNormalSmall", 0, 0, List.mutedInk)
+    row.category:ClearAllPoints()
+    row.category:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -1)
+    row.distance = List.Text(row, "GameFontNormalSmall", 0, 0, List.mutedInk)
+    row.distance:ClearAllPoints()
+    row.distance:SetPoint("TOPRIGHT", row.title, "BOTTOMRIGHT", 0, -1)
+    row.distance:SetJustifyH("RIGHT")
+    row.distance:SetWordWrap(false)
+    row:SetScript("OnClick", function(r)
+        local target = r.target
+        picker:Hide()
+        host:RouteToCompassTarget(target)
+    end)
+    return row
+end
+
+local function LayoutChoices(picker, count, width)
+    local y = 0
+    for i = 1, count do
+        local row = picker.rows[i]
+        row.title:SetWidth(width - 12)
+        row.category:SetWidth(math.max(1, width - 18 - row.distance:GetStringWidth()))
+        local detailsHeight = math.max(row.category:GetStringHeight(), row.distance:GetStringHeight())
+        local height = math.ceil(row.title:GetStringHeight() + detailsHeight) + 8
+        row:SetSize(width, height)
+        row:SetPoint("TOPLEFT", picker.content, "TOPLEFT", 0, -y)
+        y = y + height
+    end
+    picker.content:SetSize(width, y)
+    return y
+end
+
 function host:ClickCompassMarker(marker)
     local targets = marker.tooltipTargets or (marker.target and {marker.target}) or {}
     if #targets == 0 then return end
@@ -80,45 +134,42 @@ function host:ClickCompassMarker(marker)
     end
     -- Take a snapshot before opening. Bearings and pooled marker assignments
     -- continue updating while the player chooses an item in this list.
-    local choices = {}
-    for _, target in ipairs(targets) do choices[#choices+1]=Snapshot(target) end
-    local picker = self.compassPicker
-    if not picker then
-        picker = CreateFrame("Frame", nil, self.compassFrame, "BasicFrameTemplateWithInset")
-        self.compassPicker = picker
-        picker:SetFrameStrata("DIALOG"); picker:SetClampedToScreen(true); picker:EnableMouse(true)
-        picker.TitleText:SetText("Choose destination")
-        picker.rows = {}
-        picker.scroll = CreateFrame("ScrollFrame", nil, picker, "UIPanelScrollFrameTemplate")
-        picker.scroll:SetPoint("TOPLEFT", 10, -32)
-        picker.content = CreateFrame("Frame", nil, picker.scroll)
-        picker.content:SetWidth(250); picker.scroll:SetScrollChild(picker.content)
-        picker.scroll:EnableMouseWheel(true)
-        picker.scroll:SetScript("OnMouseWheel",function(s,delta)
-            s:SetVerticalScroll(math.max(0,math.min(s:GetVerticalScrollRange(),s:GetVerticalScroll()-delta*44)))
-        end)
-    end
-    -- Anchor to the compass, not a moving/recycled icon; choices stay still.
-    picker:ClearAllPoints(); picker:SetPoint("TOP", self.compassFrame, "BOTTOM", 0, -4)
-    local height = math.min(352, #choices*44+42)
-    picker:SetSize(290,height); picker.scroll:SetSize(250,height-42)
-    picker.content:SetHeight(#choices*44); picker.scroll:SetVerticalScroll(0)
-    for index,target in ipairs(choices) do
-        local row = picker.rows[index]
-        if not row then
-            row = CreateFrame("Button", nil, picker.content, "UIPanelButtonTemplate")
-            row:SetSize(250,40); row:SetPoint("TOPLEFT",0,-(index-1)*44)
-            local text = row:GetFontString()
-            if text then text:SetWidth(230); text:SetHeight(34); text:SetWordWrap(true) end
-            row:SetScript("OnClick",function(r) local destination=r.target; picker:Hide(); host:RouteToCompassTarget(destination) end)
-            picker.rows[index]=row
-        end
-        row.target=target
-        local detail = target.category or (target.questID and "Quest") or "Destination"
-        if target.distance then detail=detail..string.format(" · %d yd",target.distance+.5) end
-        row:SetText((target.title or "Destination").."\n|cffb9c4cc"..detail.."|r")
+    local picker = self.compassPicker or CreatePicker()
+    self.compassPicker = picker
+    for i, target in ipairs(targets) do
+        local row = picker.rows[i] or ChoiceRow(picker)
+        picker.rows[i] = row
+        row.target = Snapshot(target)
+        row.title:SetText(target.title or "Destination")
+        row.category:SetText(target.category or (target.questID and "Quest") or "Destination")
+        row.distance:SetText(target.distance and string.format("%d yd", target.distance + .5) or "")
+        row.bg:SetShown(target.selected == true)
         row:Show()
     end
-    for index=#choices+1,#picker.rows do picker.rows[index]:Hide(); picker.rows[index].target=nil end
+    for i = #targets + 1, #picker.rows do
+        picker.rows[i]:Hide()
+        picker.rows[i].target = nil
+    end
+    local width = PICKER_WIDTH - 18
+    local height = LayoutChoices(picker, #targets, width)
+    local overflow = height > MAX_LIST_HEIGHT
+    if overflow then
+        width = width - 16
+        LayoutChoices(picker, #targets, width)
+        height = MAX_LIST_HEIGHT
+    end
+    picker.scroll:SetSize(width, height)
+    picker:SetSize(PICKER_WIDTH, LIST_TOP + height + LIST_BOTTOM)
+    local compass = self.compassFrame
+    local bottom = compass.GetBottom and compass:GetBottom()
+    picker:ClearAllPoints()
+    if bottom and bottom * compass:GetEffectiveScale() / picker:GetEffectiveScale() < picker:GetHeight() + 4 then
+        picker:SetPoint("BOTTOM", compass, "TOP", 0, 4)
+    else
+        picker:SetPoint("TOP", compass, "BOTTOM", 0, -4)
+    end
     picker:Show()
+    picker.scroll:UpdateScrollChildRect()
+    picker.scroll:SetVerticalScroll(0)
+    picker.bar:SetShown(overflow)
 end

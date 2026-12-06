@@ -60,10 +60,28 @@ assert(gps.questID==7 and gps.questExplicit and not gps:GetActiveWaypoint())
 gps:FollowSuperTrackedQuest(8)
 assert(gps.questID==7, 'compass click is explicit and resists automatic quest changes')
 
-local group = marker({{questID=8,title='Eight',selected=false},{questID=9,title='Nine',selected=false}})
+local group = marker({{questID=8,title='Eight',distance=430,selected=false},{questID=9,title='Nine',selected=false}})
+frame:SetScale(2)
 group:Click()
 local picker = BazGPS.compassPicker
 assert(picker:IsShown() and #picker.rows==2 and gps.questID==7)
+assert(picker.template=='ButtonFrameTemplate' and picker.noPortrait and picker.noButtonBar)
+assert(picker:GetEffectiveScale()==UIParent:GetEffectiveScale() and picker.point[2]==frame)
+assert(picker.bar.template=='MinimalScrollBar' and not picker.bar:IsShown())
+local row=picker.rows[1]
+assert(not row.template and row.title:GetText()=='Eight' and row.category:GetText()=='Quest' and row.distance:GetText()=='430 yd')
+assert(not row.bg:IsShown())
+row.scripts.OnEnter(row); assert(row.hover:IsShown())
+row.scripts.OnLeave(row); assert(not row.hover:IsShown())
+local smallHeight=picker:GetHeight()
+picker.CloseButton:Click(); assert(not picker:IsShown() and gps.questID==7)
+frame:SetScale(1)
+frame.GetBottom=function() return 8 end
+group:Click()
+assert(picker.point[1]=='BOTTOM' and picker.point[3]=='TOP' and picker:GetHeight()==smallHeight)
+frame.GetBottom=getBottom
+frame:Hide(); assert(not picker:IsShown()); frame:Show()
+group:Click()
 one.scripts.OnEnter(one); BazGPS:UpdateCompassPreview(.3)
 assert(not BazGPS.compassPreview:IsShown(), 'the picker suppresses hover previews')
 group.tooltipTargets[2].questID=10
@@ -96,6 +114,7 @@ C_Map.GetMapPosFromWorldPos=oldProjection
 -- Choosing the original destination from an overlap never saves an intermediate leg.
 local primary=marker({{title='Original destination',point=selected,selected=true}, {questID=8,title='Other quest'}})
 primary:Click(); selected.x=.9
+assert(picker.rows[1].bg:IsShown())
 picker.rows[1]:Click()
 assert(gps:GetActiveWaypoint().x==.3, 'saved-pin choice snapshots its coordinates')
 local corpse=marker({{corpse=true,title='Corpse',selected=true}})
@@ -113,14 +132,20 @@ assert(not frame.mouse and one.mouse and not one.propagateClicks)
 
 local choices={}; for i=1,30 do choices[i]={questID=i,title='Quest '..i} end
 group.tooltipTargets=choices; group:Click()
-assert(picker:GetHeight()<=352 and picker.scroll:GetVerticalScrollRange()>0)
+assert(picker:GetHeight()<=200 and picker.bar:IsShown() and picker.scroll:GetVerticalScrollRange()>0)
+picker.bar:SetScrollPercentage(1)
+assert(picker.scroll:GetVerticalScroll()==picker.scroll:GetVerticalScrollRange())
+picker.bar:SetScrollPercentage(0)
 picker.scroll.scripts.OnMouseWheel(picker.scroll,-30)
 assert(picker.scroll:GetVerticalScroll()>0)
 local frames=#SettingsTestFrames
 for _=1,10 do group:Click() end
 assert(#SettingsTestFrames==frames, 'choice buttons are pooled')
 group.tooltipTargets={choices[1],choices[2]}; group:Click()
-assert(not picker.rows[3]:IsShown() and picker.scroll:GetVerticalScroll()==0)
+assert(not picker.rows[3]:IsShown() and not picker.bar:IsShown() and picker.scroll:GetVerticalScroll()==0)
+choices[1].title=string.rep('Long destination name ',4)
+group:Click()
+assert(picker.rows[1]:GetHeight()>picker.rows[2]:GetHeight() and picker:GetHeight()>smallHeight)
 
 if BazGPS.Routes then
     setting('routesEnabled',true)
