@@ -98,17 +98,6 @@ function D:SetExpanded(expanded)
     self:Update(routes.MapOverlay, true)
 end
 
-function D:ScrollTo(offset)
-    local range=math.max(0,self.content:GetHeight()-self.scroll:GetHeight())
-    offset=math.max(0,math.min(range,offset))
-    self.scroll:SetVerticalScroll(offset)
-    self.syncing=true
-    self.bar:SetMinMaxValues(0,math.max(1,range)); self.bar:SetValue(offset)
-    self.syncing=nil
-    self.bar:SetShown(range>1)
-    self.thumb:SetHeight(math.max(24,self.scroll:GetHeight()^2/math.max(1,self.content:GetHeight())))
-end
-
 function D:Ensure(overlay)
     if self.frame then return true end
     if InCombatLockdown() then return false end
@@ -151,18 +140,13 @@ function D:Ensure(overlay)
     self.stepLabel:SetText("steps")
     self.track=Fill(f,"OVERLAY",.35,.23,.09,.5); self.track:ClearAllPoints(); self.track:SetHeight(2)
     self.progress=Fill(f,"OVERLAY",.48,.28,.06,1); self.progress:ClearAllPoints(); self.progress:SetHeight(2)
-    -- A bare scroll frame avoids the oversized native arrow buttons; the slim
-    -- slider is shown only when this itinerary actually overflows.
     self.scroll=CreateFrame("ScrollFrame",nil,f); self.scroll:EnableMouseWheel(true)
-    self.scroll:SetScript("OnMouseWheel",function(s,delta) D:ScrollTo(s:GetVerticalScroll()-delta*48) end)
+    self.bar=CreateFrame("EventFrame",nil,f,"MinimalScrollBar")
+    self.bar:SetPoint("TOPLEFT",self.scroll,"TOPRIGHT",4,0)
+    self.bar:SetPoint("BOTTOMLEFT",self.scroll,"BOTTOMRIGHT",4,0)
+    ScrollUtil.InitScrollFrameWithScrollBar(self.scroll,self.bar)
+    self.scroll:SetPanExtent(48)
     self.content=CreateFrame("Frame",nil,self.scroll); self.content:SetSize(220,1); self.scroll:SetScrollChild(self.content)
-    self.bar=CreateFrame("Slider",nil,f); self.bar:SetOrientation("VERTICAL"); self.bar:SetWidth(8)
-    self.bar:SetValueStep(1); self.bar:SetObeyStepOnDrag(true)
-    local rail=Fill(self.bar,"BACKGROUND",.15,.20,.22,.7)
-    rail:ClearAllPoints(); rail:SetPoint("TOP"); rail:SetPoint("BOTTOM"); rail:SetWidth(2)
-    self.thumb=self.bar:CreateTexture(nil,"ARTWORK"); self.thumb:SetColorTexture(.39,.54,.55,.9)
-    self.thumb:SetSize(6,28); self.bar:SetThumbTexture(self.thumb)
-    self.bar:SetScript("OnValueChanged",function(_,value) if not D.syncing then D:ScrollTo(value) end end)
     self.empty=Text(self.content,"GameFontHighlight",8,-8); self.empty:SetWordWrap(true)
     self.recalculate=Button(f,"Recalculate",140,function() routes:Invalidate(); gps:RefreshNavigation() end)
     self.recalculate:SetPoint("BOTTOMLEFT",12,12)
@@ -271,7 +255,8 @@ function D:Update(overlay,animate)
     self.track:ClearAllPoints(); self.track:SetPoint("TOPLEFT",16,-self.bodyTop+10); self.track:SetWidth(width-32)
     self.progress:ClearAllPoints(); self.progress:SetPoint("TOPLEFT",16,-self.bodyTop+10)
     self.progress:SetWidth(math.max(.01,(width-32)*math.min(1,(current-1)/math.max(1,total))))
-    self.content:SetWidth(width-32); self.empty:SetWidth(width-48)
+    local listWidth=width-36
+    self.content:SetWidth(listWidth); self.empty:SetWidth(listWidth-16)
     self.empty:SetText(routes.reason or "Finding the best way to your destination..."); self.empty:SetShown(total==0)
     self.hint:SetShown(total>0)
     local bodyHeight = available - self.bodyTop - 72
@@ -283,14 +268,14 @@ function D:Update(overlay,animate)
         local style=engine.MapRoute:StyleOf(step.method)
         local color=(overlay.look[style] or overlay.look.foot).color
         row.step=step; row:ClearAllPoints(); row:SetPoint("TOPLEFT",self.content,"TOPLEFT",0,-y)
-        row:SetWidth(width-32); row.text:SetWidth(width-84)
+        row:SetWidth(listWidth); row.text:SetWidth(listWidth-52)
         row.text:SetText(step.text or step.name or "Travel to next stop")
         local h=math.max(52,row.text:GetStringHeight()+40)
         row:SetHeight(h); row:SetAlpha(done and .7 or 1)
         row.number:SetText(i)
         row.connector:SetHeight(h-32); row.connector:SetShown(i<total)
         row.mode:SetText(active and "NOW · "..(names[style] or "Travel") or names[style] or "Travel")
-        row.mode:SetWidth(width-150); row.mode:SetWordWrap(false); row.mode:SetTextColor(unpack(MUTED_INK))
+        row.mode:SetWidth(listWidth-118); row.mode:SetWordWrap(false); row.mode:SetTextColor(unpack(MUTED_INK))
         row.time:SetText(step.seconds and engine.Journey:FormatTime(step.seconds) or "")
         row.bg:SetShown(active); row.accent:SetShown(active); row.accent:SetColorTexture(color[1],color[2],color[3],1)
         row:Show(); used=i
@@ -303,9 +288,11 @@ function D:Update(overlay,animate)
     if total<=1 then viewport=math.min(self.content:GetHeight(),viewport) end
     self.height=self.bodyTop+viewport+72
     self.frame:SetSize(width,self.height)
-    self.scroll:ClearAllPoints(); self.scroll:SetPoint("TOPLEFT",12,-self.bodyTop); self.scroll:SetSize(width-32,viewport)
-    self.bar:ClearAllPoints(); self.bar:SetPoint("TOPRIGHT",-9,-self.bodyTop); self.bar:SetHeight(viewport)
+    self.scroll:ClearAllPoints(); self.scroll:SetPoint("TOPLEFT",12,-self.bodyTop); self.scroll:SetSize(listWidth,viewport)
     self.recalculate:SetWidth(math.floor((width-32)*.64)); self.stop:SetWidth(math.floor((width-32)*.36))
+    self.scroll:UpdateScrollChildRect()
+    local range=self.scroll:GetVerticalScrollRange()
+    self.bar:SetShown(range>1)
     local offset=follow and math.max(0,activeY-8) or self.scroll:GetVerticalScroll()
-    self:ScrollTo(offset)
+    self.scroll:SetVerticalScroll(math.min(range,offset))
 end

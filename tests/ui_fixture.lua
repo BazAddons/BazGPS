@@ -77,6 +77,7 @@ function Frame:SetOrientation(value) self.orientation=value end
 function Frame:SetThumbTexture(texture) self.thumb=texture end
 function Frame:GetVerticalScroll() return self.scroll or 0 end
 function Frame:GetVerticalScrollRange() return math.max(0, (self.scrollChild and self.scrollChild:GetHeight() or 0) - self:GetHeight()) end
+function Frame:UpdateScrollChildRect() end -- Fixture geometry is evaluated synchronously.
 function Frame:IsMouseOver() return false end
 function Frame:SetFont(file, size, flags) self.font = {file, size, flags} end
 function Frame:GetFont() return unpack(self.font or {'Fonts\\FRIZQT__.TTF', 12, ''}) end
@@ -154,7 +155,17 @@ function Mixin(target, ...)
     return target
 end
 function PlaySound() end
-ScrollUtil = { InitScrollFrameWithScrollBar = function() end }
+ScrollUtil = {}
+function ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+    function scroll:SetPanExtent(step) self.panExtent=step end
+    scroll:SetPanExtent(30)
+    function bar:SetScrollPercentage(percent) scroll:SetVerticalScroll(percent*scroll:GetVerticalScrollRange()) end
+    function bar:ScrollStepInDirection(direction)
+        local offset=scroll:GetVerticalScroll()+direction*scroll.panExtent
+        scroll:SetVerticalScroll(math.max(0,math.min(scroll:GetVerticalScrollRange(),offset)))
+    end
+    scroll:SetScript("OnMouseWheel",function(_,delta) bar:ScrollStepInDirection(-delta) end)
+end
 UIParent = CreateFrame('Frame')
 function SettingsTestInstallAPI()
     local categories = {}
