@@ -67,7 +67,7 @@ end
 function host:ClickCompassMarker(marker)
     local targets = marker.tooltipTargets or (marker.target and {marker.target}) or {}
     if #targets == 0 then return end
-    if GameTooltip then GameTooltip:Hide() end
+    self:HideCompassPreview()
     if #targets == 1 then
         if self.compassPicker then self.compassPicker:Hide() end
         self:RouteToCompassTarget(Snapshot(targets[1])); return

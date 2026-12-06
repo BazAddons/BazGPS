@@ -73,6 +73,8 @@ function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
 function Frame:SetScrollChild(child) self.scrollChild = child end
 function Frame:GetScrollChild() return self.scrollChild end
 function Frame:SetVerticalScroll(v) self.scroll = v end
+function Frame:SetOrientation(value) self.orientation=value end
+function Frame:SetThumbTexture(texture) self.thumb=texture end
 function Frame:GetVerticalScroll() return self.scroll or 0 end
 function Frame:GetVerticalScrollRange() return math.max(0, (self.scrollChild and self.scrollChild:GetHeight() or 0) - self:GetHeight()) end
 function Frame:IsMouseOver() return false end

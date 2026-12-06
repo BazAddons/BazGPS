@@ -95,6 +95,7 @@ function host:CreateCompass()
     local function UpdateMouse(f)
         local unlocked = f:IsShown() and addon:GetSetting("compassLocked") ~= true
         if not f:IsShown() and host.compassPicker then host.compassPicker:Hide() end
+        if not f:IsShown() then host:HideCompassPreview() end
         if not unlocked then StopDragging(f) end
         f:SetMovable(unlocked)
         f:EnableMouse(unlocked)
@@ -135,7 +136,7 @@ function host:UpdateCompass(elapsed)
         if addon.frame and not addon.frame:IsShown() then addon:RefreshNavigation() end
     end
     local facing = addon:ReadableNumber(GetPlayerFacing())
-    if not facing then return end
+    if not facing then self:HideCompassPreview(); return end
     local width = frame:GetWidth()
     for _, tick in ipairs(frame.ticks) do
         local delta = self:CompassOffset(tick.bearing, facing)
@@ -173,6 +174,7 @@ function host:UpdateCompass(elapsed)
     if delta and math.abs(delta) > PI / 2 then text = text .. "  ·  behind" end
     if target and target.status then text = text .. "  ·  " .. target.status end
     frame.title:SetText(text)
+    self:UpdateCompassPreview(elapsed)
 end
 
 function host:ApplyCompassSettings()

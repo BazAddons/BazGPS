@@ -9,6 +9,7 @@ local function Setting(key, label, order, kind, extra)
     entry.get = function() return gps:GetSetting(key) end
     entry.set = function(_, value)
         gps:SetSetting(key, value)
+        if key == "routesMinimap" then routes.MinimapOverlay:Invalidate(); return end
         if key == "routesMap" or key == "routesMapAnimate" or key == "routesDirections" then
             routes.MapOverlay:Invalidate()
             return
@@ -36,8 +37,10 @@ Setting("routesLoadingTime", "Estimated loading time (seconds)", 8, "slider", {
     min = 0, max = 60, step = 1, desc = "Added for each loading screen when comparing travel options." })
 Setting("routesMap", "Show route on the world map", 9, "toggle", {
     desc = "Draw walking trails, travel connections and portal stops. Hover a stop for directions. Completed sections fade as you travel." })
+Setting("routesMinimap", "Show route on the minimap", 9.2, "toggle", {
+    desc = "Show nearby route trails and stops around your position, following minimap zoom, rotation and shape. Independent of the world-map overlay." })
 Setting("routesMapAnimate", "Animate the active route", 9.5, "toggle", {
-    desc = "Moving dots and dashes show your next leg; a gentle beacon highlights its destination. Turn off for a still route." })
+    desc = "Animate the current leg on the world map and minimap, with a destination beacon on the world map. Turn off for still routes." })
 Setting("routesDirections", "Expand map directions", 9.6, "toggle", {
     desc = "Show the itinerary along the map's left edge, with travel steps, estimates and current progress. Collapse it from the panel to see more of the map." })
 local entries = host.settingsSpec.entries

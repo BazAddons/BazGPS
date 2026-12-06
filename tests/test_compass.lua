@@ -89,10 +89,18 @@ assert(#frame.questMarkers == 1 and east.count:GetText() == '2')
 assert(east.icon.atlas == 'UI-QuestPoi-QuestNumber' and east.selected == false)
 assert(east.mouse and east.mouseMotion and not east.propagateClicks and not frame.mouse)
 east.scripts.OnEnter(east)
-local text = table.concat(GameTooltip.lines, '\n')
+Update()
+local function PreviewText()
+    local lines = {}
+    for _,row in ipairs(BazGPS.compassPreview.rows) do
+        if row:IsShown() then lines[#lines+1]=row.name:GetText(); lines[#lines+1]=row.detail:GetText() end
+    end
+    return table.concat(lines,'\n')
+end
+local text = PreviewText()
 assert(text:find('Quest 8',1,true) and text:find('Quest 9',1,true) and text:find('100 yd',1,true))
 complete = true; Update()
-assert(table.concat(GameTooltip.lines, '\n'):find('Ready for turn-in',1,true))
+assert(PreviewText():find('Ready for turn-in',1,true))
 local frameCount = #SettingsTestFrames
 for i=1,10 do Update() end
 assert(#SettingsTestFrames == frameCount) -- pooled icons reused
@@ -100,7 +108,7 @@ module:TrackQuest(7, true); Update()
 assert(frame.marker.count:GetText() == '' and #frame.marker.tooltipTargets == 1)
 assert(module.displayTarget.questID == 7)
 log = {{questID=7}}; Update('QUEST_REMOVED')
-assert(not east:IsShown() and not GameTooltip.shown)
+assert(not east:IsShown() and not BazGPS.compassPreview:IsShown())
 Setting('compassShowQuests').set(nil, false)
 assert(frame.marker:IsShown() and not east:IsShown() and module.questID == 7)
 
@@ -117,7 +125,8 @@ assert(frame.marker.kind == 'corpse' and module.questID == 7)
 assert(frame.marker.icon.texture == [[Interface\Minimap\POIIcons]])
 near(frame.marker.icon.uv[1], .56640625); near(frame.marker.icon.uv[4], .03515625)
 frame.marker.scripts.OnEnter(frame.marker)
-assert(GameTooltip.lines[1] == 'Corpse' and frame.title:GetText():find('100 yd',1,true))
+BazGPS:UpdateCompassPreview(.3)
+assert(BazGPS.compassPreview.rows[1].name:GetText() == 'Corpse' and frame.title:GetText():find('100 yd',1,true))
 corpseMap = 947; Update() -- parent-map projection after release into another zone
 assert(frame.marker.kind == 'corpse')
 dead = false; BazGPS.corpseEvents.scripts.OnEvent(nil, 'PLAYER_UNGHOST')

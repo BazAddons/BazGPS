@@ -144,6 +144,7 @@ function host:Initialize()
     self:InitializeMinimapVisibility()
     self:InitializeWorldMap()
     if self.InitializeRouteMap then self:InitializeRouteMap() end
+    if self.InitializeRouteMinimap then self:InitializeRouteMinimap() end
     self.launcher:Initialize()
     self:RegisterBlizzardSettings()
     for _, callback in ipairs(loginCallbacks) do callback() end

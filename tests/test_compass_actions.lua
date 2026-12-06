@@ -7,6 +7,45 @@ local frame = BazGPS.compassFrame
 local function marker(targets)
     local m = BazGPS:CreateCompassMarker(frame); m.tooltipTargets=targets; return m
 end
+-- Hover details stay docked, bounded and independent of the shared tooltip.
+local originalTooltip=GameTooltip
+GameTooltip={Hide=function() error('compass must not hide another UI tooltip') end}
+local hover=marker({{questID=7,title='Hover quest',distance=42,selected=false}})
+hover.scripts.OnEnter(hover); BazGPS:UpdateCompassPreview(.1)
+assert(not BazGPS.compassPreview or not BazGPS.compassPreview:IsShown())
+hover.scripts.OnLeave(hover); BazGPS:UpdateCompassPreview(.5)
+assert(not BazGPS.compassPreview or not BazGPS.compassPreview:IsShown(), 'quick passes never show a card')
+hover.scripts.OnEnter(hover); BazGPS:UpdateCompassPreview(.24)
+assert(not BazGPS.compassPreview or not BazGPS.compassPreview:IsShown())
+BazGPS:UpdateCompassPreview(.06)
+local preview=BazGPS.compassPreview
+assert(preview:IsShown() and preview.point[2]==frame and preview.point[3]=='BOTTOMLEFT' and not preview.mouse)
+assert(preview.rows[1].name:GetText()=='Hover quest')
+local anchor=preview.point[2]
+frame:SetScale(2); BazGPS:UpdateCompassPreview(.3)
+assert(preview:GetScale()==1 and preview.point[2]==anchor, 'preview does not grow with compass scaling')
+frame:SetScale(1)
+local groupHover=marker({})
+for i=1,64 do groupHover.tooltipTargets[i]={questID=i,title='Destination '..i,distance=i,selected=false} end
+groupHover.scripts.OnEnter(groupHover); hover.scripts.OnLeave(hover)
+BazGPS:UpdateCompassPreview(.3)
+assert(#preview.rows==3 and preview.hint:GetText():find('+61 more',1,true))
+assert(preview:GetHeight()<260, 'crowded directions cannot fill the screen')
+groupHover.tooltipTargets={{questID=100,title='Changed group',selected=false}}
+BazGPS:UpdateCompassPreview(.1)
+assert(not preview:IsShown(), 'recycled markers restart the hover delay')
+BazGPS:UpdateCompassPreview(.3); assert(preview.rows[1].name:GetText()=='Changed group')
+local getBottom=frame.GetBottom; frame.GetBottom=function() return 10 end
+BazGPS:UpdateCompassPreview(.3); assert(preview.point[1]=='BOTTOMLEFT' and preview.point[3]=='TOPLEFT')
+frame.GetBottom=getBottom
+local previewFrames=#SettingsTestFrames
+for _=1,20 do BazGPS:UpdateCompassPreview(.3) end
+assert(#SettingsTestFrames==previewFrames)
+groupHover:Click(); assert(not preview:IsShown() and not BazGPS.compassHover)
+hover.scripts.OnEnter(hover); BazGPS:UpdateCompassPreview(.3)
+frame:Hide(); assert(not preview:IsShown() and not BazGPS.compassHover); frame:Show()
+GameTooltip=originalTooltip
+
 local one = marker({{questID=7,title='Quest seven',selected=false}})
 local selected = gps:AddWaypoint(37,.3,.2,'Old pin')
 one:Click()
@@ -18,6 +57,8 @@ local group = marker({{questID=8,title='Eight',selected=false},{questID=9,title=
 group:Click()
 local picker = BazGPS.compassPicker
 assert(picker:IsShown() and #picker.rows==2 and gps.questID==7)
+one.scripts.OnEnter(one); BazGPS:UpdateCompassPreview(.3)
+assert(not BazGPS.compassPreview:IsShown(), 'the picker suppresses hover previews')
 group.tooltipTargets[2].questID=10
 group.tooltipTargets={{questID=11,title='Eleven'}}
 picker.rows[2]:Click()

@@ -55,9 +55,14 @@ take priority over automatic tracking; repeated place clicks reuse the saved pin
 Markers stay clickable while the compass is locked; the line between them is
 click-through. On Retail these clicks use direct guidance.
 
+Hover briefly to show a compact preview below the compass's left edge, clear of
+its markers and route text. Groups preview up to three destinations; click the
+icon to choose from the full list. Moving across icons quickly keeps it hidden.
+
 A collapsible **Directions** panel sits along the map's left edge on Forever.
-It lists travel steps and estimates, highlights the current step, and follows
-your progress. Scroll to review other steps; click one to view its map without
+It sizes itself to the itinerary, emphasizes the destination and ETA, and lists
+numbered travel steps. The current step is highlighted and follows your progress.
+Long itineraries get a slim scrollbar. Click a step to view its map without
 changing your destination. **Recalculate** refreshes the route and **Stop** clears
 guidance. The `<` button collapses the panel; **Directions >** restores it. On a
 very small map, **Directions...** opens the separate itinerary window instead.
@@ -69,6 +74,11 @@ shows the destination, next instruction and estimated time. Line and marker
 sizes remain readable through normal and smooth terrain zoom. **Show route on
 the world map** and **Animate the active route** are separate Routes switches.
 Flight and transport lines show connections, not their exact physical paths.
+
+Nearby route trails and stops also appear on the minimap, using the same colors
+and adapting to its zoom, rotation and shape. **Show route on the minimap** in
+Routes starts on and works independently of the world-map toggle. **Animate the
+active route** controls motion on both maps. The player arrow remains clear.
 
 Choose whether to use known flights, boats/zeppelins/trams, world portals,
 learned teleport spells, and hearthstones. Visit flight masters to teach BazGPS
@@ -126,7 +136,8 @@ Forever entrance coordinates are adapted from OpenMap's MIT-licensed data.
 
 **Show other quests** includes located quests from your whole quest log,
 including unwatched quests. Hover a marker to see its quest name and distance.
-Overlapping directions group under a count; the tooltip lists every destination.
+Overlapping directions group under a count; the preview shows up to three
+destinations and clicking opens the full list.
 Quests without an available location or on another continent cannot be placed.
 While dead or a ghost, the compass prioritizes your corpse using Blizzard's
 minimap gravestone artwork, when a location is available. Resurrection restores

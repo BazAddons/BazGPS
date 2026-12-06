@@ -12,6 +12,10 @@ Included: the routing engine, Forever travel/geometry data, route projection,
 English fallback strings, and tintable route textures in ../Media.
 Excluded: Mapzeroth's interface, initialization, sharing and chat code,
 Retail data, and external integrations. No Zygor files or data are included.
+The BazGPS minimap adapter also follows the projection design in Mapzeroth's
+MIT-licensed `UI/MinimapLines.lua`; its clipping and walking-progress helpers
+remain in the included `MapRoute.lua`. It uses the live minimap radius when
+available and never changes the user's zoom to probe indoor state.
 
 Adaptations are made by `tools/vendor_routes.py`:
 

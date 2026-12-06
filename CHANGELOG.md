@@ -1,5 +1,8 @@
 # 012-preview
 
+- Added a minimap route trail with its own Routes toggle (on by default), shared travel colors, zoom/rotation/shape support and a clear area around the player arrow. The animation toggle controls both maps.
+- Polished map directions with a content-sized panel, stronger destination/ETA hierarchy, numbered steps, quiet controls and an overflow-only slim scrollbar.
+- Replaced compass hover tooltips with a delayed preview docked below the compass. Preview up to three destinations, then click a group for the full list; the preview stays clear of the icons and pointer.
 - Added a collapsible directions panel on the map's left edge, with travel steps, per-leg estimates, current-step highlighting, automatic progress scrolling, map previews, recalculate and stop controls.
 - Click compass markers to select destinations. Grouped markers open a scrollable picker; quests use explicit tracking and places reuse matching saved pins. Locked compass lines remain click-through between markers.
 - Moved the route summary to the map's bottom-right corner, clear of the zone title and quest-pane toggle.

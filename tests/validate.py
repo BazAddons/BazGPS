@@ -601,11 +601,17 @@ rt.execute((ROOT / "tests/test_route_map.lua").read_text(encoding="utf-8"))
 print("PASS: map route geometry, layers, clipping, zoom, progress, animations; directions scrolling, collapse, resize, selection, lifecycle and pooling")
 
 rt = LuaRuntime(unpack_returned_tuples=True)
+rt.execute(fixture)
+rt.execute((ROOT / "tests/test_route_minimap.lua").read_text(encoding="utf-8"))
+print("PASS: minimap route projection, zoom, rotation, masks, player clearance, toggle, progress, lifecycle, combat and bounded pools")
+
+rt = LuaRuntime(unpack_returned_tuples=True)
 rt.globals().clientVersion = "12.1.5"
 rt.execute(fixture)
 rt.execute('''
     assert(BazGPS.Routes == nil and BazGPSDB.routeData == nil)
     assert(BazGPS.InitializeRouteMap == nil and BazGPSDB.routesMap == nil)
+    assert(BazGPS.InitializeRouteMinimap == nil and BazGPSDB.routesMinimap == nil)
     assert(BazGPS:GetModule('GPS').config.commands.route == nil)
     SettingsTestInstallAPI(); BazGPS:ShowOptions()
     local panel = BazGPS:GetSettingsCanvas('BazGPS')

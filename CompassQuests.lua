@@ -3,42 +3,11 @@ local host = BazGPS
 local addon = host:GetModule("GPS")
 local PI = math.pi
 
-local function Complete(questID)
-    if not (questID and C_QuestLog and C_QuestLog.IsComplete) then return false end
-    local ok, value = pcall(C_QuestLog.IsComplete, questID)
-    return ok and not (issecretvalue and issecretvalue(value)) and value == true
-end
-
-function host:ShowCompassTooltip(marker)
-    local targets = marker.tooltipTargets or (marker.target and { marker.target }) or {}
-    if not GameTooltip or #targets == 0 then return end
-    marker.tooltipUpdated = GetTime()
-    if not GameTooltip:IsOwned(marker) then GameTooltip:SetOwner(marker, "ANCHOR_TOP") end
-    if #targets > 1 then GameTooltip:SetText("Destinations in this direction") end
-    for index, target in ipairs(targets) do
-        local title = target.title or "Quest"
-        if #targets == 1 then GameTooltip:SetText(title)
-        else GameTooltip:AddLine(title, 1, .82, 0) end
-        local parts = {}
-        if target.category then parts[#parts + 1] = target.category end
-        if target.distance then parts[#parts + 1] = string.format("%d yd", math.floor(target.distance + .5)) end
-        if target.note then parts[#parts + 1] = target.note end
-        if target.questID and Complete(target.questID) then parts[#parts + 1] = "Ready for turn-in" end
-        if target.selected ~= false then parts[#parts + 1] = "Tracked destination" end
-        if target.behind then parts[#parts + 1] = "Behind you" end
-        if #parts > 0 then GameTooltip:AddLine(table.concat(parts, "  ·  "), .85, .85, .85) end
-    end
-    local hint = #targets > 1 and "Click to choose a destination" or "Click to route here"
-    if #targets == 1 and targets[1].corpse then hint = "Guiding to your corpse" end
-    GameTooltip:AddLine(hint, .35, .95, .83)
-    GameTooltip:Show()
-end
-
 function host:EnableCompassTooltip(marker)
     local function HideTooltip(self)
-        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+        host:HideCompassPreview(self)
     end
-    marker:SetScript("OnEnter", function(self) host:ShowCompassTooltip(self) end)
+    marker:SetScript("OnEnter", function(self) host:BeginCompassPreview(self) end)
     marker:SetScript("OnLeave", HideTooltip)
     marker:SetScript("OnHide", function(self)
         HideTooltip(self)
@@ -46,13 +15,14 @@ function host:EnableCompassTooltip(marker)
     end)
     marker:RegisterForClicks("LeftButtonUp")
     marker:RegisterForDrag("LeftButton")
-    marker:SetScript("OnMouseDown", function(self) self.dragged = nil end)
+    marker:SetScript("OnMouseDown", function(self) self.dragged = nil; host:HideCompassPreview() end)
     marker:SetScript("OnClick", function(self)
         if not self.dragged then host:ClickCompassMarker(self) end
     end)
     marker:SetScript("OnDragStart", function(self)
         local frame = host.compassFrame
         if frame and addon:GetSetting("compassLocked") ~= true then
+            host:HideCompassPreview()
             self.dragged = true
             frame:GetScript("OnDragStart")(frame)
         end
@@ -74,9 +44,6 @@ local function AssignTooltip(marker, targets)
         host:StyleNavigationText(marker.count)
     end
     if marker.count then marker.count:SetText(count > 1 and tostring(count) or "") end
-    if GameTooltip and GameTooltip:IsOwned(marker) and GetTime() - (marker.tooltipUpdated or 0) >= .2 then
-        host:ShowCompassTooltip(marker)
-    end
 end
 
 function host:RefreshCompassQuests()
