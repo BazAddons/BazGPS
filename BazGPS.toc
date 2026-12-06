@@ -1,0 +1,43 @@
+## Interface: 16001, 120105
+## Title: BazGPS
+## Notes: Independent waypoint arrow, distance and travel estimates. No navigation addon required.
+## Author: Baz4k
+## Version: 011
+## X-License: GPL-2.0-or-later
+## X-Curse-Project-ID: 1856613
+## SavedVariables: BazGPSDB
+## OptionalDeps: TomTom, ZygorGuidesViewer
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+
+Libs/BazSettings.lua
+Libs/BazLauncher.lua
+Runtime.lua
+Navigation/Core.lua
+Navigation/Arrow.lua
+Navigation/Navigation.lua
+Navigation/Commands.lua
+Navigation/Integrations.lua
+Navigation/Settings.lua
+Navigation/QuestLog.lua
+MapPins.lua
+MapPins.xml
+CompassIcons.lua
+Compass.lua
+CompassQuests.lua
+Data/ForeverDungeons.lua
+CompassPlaces.lua
+CompassCorpse.lua
+Fonts.lua
+Minimap.lua
+MinimapButton.lua
+Launcher.lua
+Options.lua
+UserGuide.lua
+Map/Data/ForeverMinimap.lua
+Map/Data/RetailMinimap.lua
+Map/Data/ForeverReveal.lua
+Map/Data/RetailReveal.lua
+Map/Geometry.lua
+Map/Terrain.lua
+Map/Exploration.lua
+Map/WorldMap.lua

@@ -1,0 +1,269 @@
+-- SPDX-License-Identifier: GPL-2.0-or-later
+-- A thin heading line, deliberately without a panel or ribbon background.
+local host = BazGPS
+local addon = host:GetModule("GPS")
+local PI, TAU = math.pi, math.pi * 2
+local labels = { "N", "NW", "W", "SW", "S", "SE", "E", "NE" }
+
+-- WoW facing increases toward west. Screen positions increase toward east.
+function host:CompassOffset(bearing, facing)
+    return (facing - bearing + PI) % TAU - PI
+end
+
+local function Solid(parent, r, g, b, alpha)
+    local texture = parent:CreateTexture(nil, "OVERLAY")
+    texture:SetColorTexture(r, g, b, alpha or 1)
+    return texture
+end
+
+function host:ApplyArrowVisibility()
+    if not addon.frame then return end
+    local shown = addon:GetSetting("showArrow") ~= false
+    addon.frame:SetAlpha(shown and 1 or 0)
+    if not shown then addon.frame:EnableMouse(false) end
+end
+
+local function CenterAt(frame, topOffset, save)
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "TOP", 0, topOffset / frame:GetScale())
+    if save then
+        addon:SetSetting("compassPosition", { point = "CENTER", relativePoint = "TOP", x = 0, y = topOffset })
+    end
+end
+
+function host:CenterCompass(frame)
+    local _, y = frame:GetCenter()
+    if y then CenterAt(frame, y * frame:GetScale() - UIParent:GetHeight(), true) end
+end
+
+function host:UpdateCompassDrag(frame)
+    if not (frame.dragging and frame.verticalDrag) then return end
+    local _, cursorY = GetCursorPosition()
+    local offset = frame.dragTop + (cursorY - frame.dragCursorY) / UIParent:GetEffectiveScale()
+    -- Keep the whole draggable frame on screen, independent of its scale.
+    local half = frame:GetHeight() * frame:GetScale() / 2
+    offset = math.max(-UIParent:GetHeight() + half, math.min(-half, offset))
+    CenterAt(frame, offset, false)
+end
+
+function host:CreateCompass()
+    if self.compassFrame then return self.compassFrame end
+    local frame = CreateFrame("Frame", "BazGPSCompassLine", UIParent)
+    self.compassFrame = frame
+    frame:SetFrameStrata("MEDIUM")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:SetHitRectInsets(-20, -20, -16, -16)
+    frame:RegisterForDrag("LeftButton")
+    frame:EnableMouse(false)
+    frame.rule = Solid(frame, .72, .65, .47, .75)
+    frame.rule:SetHeight(1)
+    frame.rule:SetPoint("LEFT", frame, "CENTER")
+    host:CreateCompassEndcaps(frame)
+    frame.center = Solid(frame, 1, .88, .55)
+    frame.center:SetSize(1, 12)
+    frame.center:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    frame.ticks = {}
+    for i = 0, 23 do
+        local major = i % 3 == 0
+        local tick = Solid(frame, .86, .8, .64, major and .95 or .5)
+        tick:SetSize(1, major and 7 or 3)
+        tick.bearing = i * TAU / 24
+        if major then
+            tick.label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            tick.label:SetText(labels[i / 3 + 1])
+        end
+        frame.ticks[#frame.ticks + 1] = tick
+    end
+    frame.marker = host:CreateCompassMarker(frame)
+    frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.title:SetJustifyH("CENTER")
+    frame.title:SetPoint("TOP", frame, "CENTER", 0, -17)
+
+    local function StopDragging(f)
+        if not f.dragging then return end
+        host:UpdateCompassDrag(f)
+        f.dragging = nil
+        if not f.verticalDrag then f:StopMovingOrSizing() end
+        f.verticalDrag = nil
+        local point, _, relativePoint, x, y = f:GetPoint()
+        -- Store offsets in UIParent units so they survive scale changes.
+        local scale = f:GetScale()
+        addon:SetSetting("compassPosition", { point = point, relativePoint = relativePoint,
+            x = (x or 0) * scale, y = (y or 0) * scale })
+    end
+    local function UpdateMouse(f)
+        local unlocked = f:IsShown() and addon:GetSetting("compassLocked") ~= true
+        if not unlocked then StopDragging(f) end
+        f:SetMovable(unlocked)
+        f:EnableMouse(unlocked)
+    end
+    frame.StopDragging = StopDragging
+    frame.UpdateMouse = UpdateMouse
+    frame:SetScript("OnDragStart", function(f)
+        if not f:IsShown() or addon:GetSetting("compassLocked") == true then return end
+        f.dragging = true
+        if addon:GetSetting("compassCentered") then
+            host:CenterCompass(f)
+            local _, y = f:GetCenter()
+            if not y then f.dragging = nil; return end
+            f.verticalDrag = true
+            f.dragTop = y * f:GetScale() - UIParent:GetHeight()
+            local _, cursorY = GetCursorPosition()
+            f.dragCursorY = cursorY
+        else
+            f:StartMoving()
+        end
+    end)
+    frame:SetScript("OnDragStop", StopDragging)
+    frame:SetScript("OnShow", UpdateMouse)
+    frame:SetScript("OnHide", UpdateMouse)
+    frame:SetScript("OnUpdate", function(_, elapsed) host:UpdateCompass(elapsed) end)
+    return frame
+end
+
+function host:UpdateCompass(elapsed)
+    local frame = self.compassFrame
+    if not frame or not frame:IsShown() then return end
+    self:UpdateCompassDrag(frame)
+    self.compassElapsed = (self.compassElapsed or 0) + elapsed
+    if self.compassElapsed >= .1 then
+        self.compassElapsed = 0
+        -- The arrow keeps its normal update loop while visually disabled.
+        -- Also poll for a new destination if its frame currently has none.
+        if addon.frame and not addon.frame:IsShown() then addon:RefreshNavigation() end
+    end
+    local facing = addon:ReadableNumber(GetPlayerFacing())
+    if not facing then return end
+    local width = frame:GetWidth()
+    for _, tick in ipairs(frame.ticks) do
+        local delta = self:CompassOffset(tick.bearing, facing)
+        local visible = math.abs(delta) <= PI / 2 + .000001
+        tick:SetShown(visible)
+        if tick.label then tick.label:SetShown(visible) end
+        if visible then
+            local x = delta * width / PI
+            tick:ClearAllPoints()
+            tick:SetPoint("BOTTOM", frame, "CENTER", x, 0)
+            if tick.label then
+                tick.label:ClearAllPoints()
+                tick.label:SetPoint("BOTTOM", frame, "CENTER", x, 17)
+            end
+        end
+    end
+    local target = self:GetCompassCorpse(elapsed) or addon.displayTarget
+    self:UpdateCompassMarker(frame.marker, target, elapsed)
+    local bearing = target and addon:ReadableNumber(target.bearing)
+    local angle = target and addon:ReadableNumber(target.angle)
+    local delta
+    if bearing then delta = self:CompassOffset(bearing, facing)
+    elseif angle then delta = self:CompassOffset(angle, 0) end
+    frame.marker:SetShown(delta ~= nil)
+    if delta then
+        local x = math.max(-width / 2, math.min(width / 2, delta * width / PI))
+        frame.marker:ClearAllPoints()
+        frame.marker:SetPoint("CENTER", frame, "CENTER", x, 0)
+        frame.marker:SetAlpha(math.abs(delta) > PI / 2 and .55 or 1)
+    end
+    self:LayoutCompassQuests(frame, facing, elapsed, target, delta)
+    local text = target and target.title or ""
+    local distance = target and addon:ReadableNumber(target.distance)
+    if distance then text = text .. string.format("  ·  %d yd", math.floor(distance + .5)) end
+    if delta and math.abs(delta) > PI / 2 then text = text .. "  ·  behind" end
+    if target and target.status then text = text .. "  ·  " .. target.status end
+    frame.title:SetText(text)
+end
+
+function host:ApplyCompassSettings()
+    self:ApplyArrowVisibility()
+    if addon:GetSetting("compass") ~= true then
+        if self.compassFrame then self.compassFrame:Hide() end
+        return
+    end
+    local frame = self:CreateCompass()
+    frame:StopDragging()
+    local scale = math.max(.5, math.min(2, addon:ReadableNumber(addon:GetSetting("compassScale")) or 1))
+    if frame._compassScale and frame._compassScale ~= scale then
+        -- Keep the visual center fixed, as BazUI:SetScaleFromCenter does,
+        -- and persist the new anchor for the next login.
+        local x, y = frame:GetCenter()
+        if x and y then
+            addon:SetSetting("compassPosition", { point = "CENTER", relativePoint = "BOTTOMLEFT",
+                x = x * frame:GetScale(), y = y * frame:GetScale() })
+        end
+    end
+    frame:SetScale(scale)
+    frame._compassScale = scale
+    local width = math.max(200, math.min(1000, tonumber(addon:GetSetting("compassWidth")) or 420))
+    local thickness = math.max(1, math.min(4, addon:ReadableNumber(addon:GetSetting("compassThickness")) or 2))
+    frame:SetSize(width, 58)
+    frame.rule:ClearAllPoints()
+    frame.rule:SetPoint("CENTER", frame, "CENTER")
+    frame.rule:SetSize(width, thickness)
+    frame.center:SetWidth(thickness)
+    for _, tick in ipairs(frame.ticks) do tick:SetWidth(thickness) end
+    frame.title:SetWidth(width)
+    frame:ClearAllPoints()
+    local pos = addon:GetSetting("compassPosition")
+    if type(pos) == "table" then
+        frame:SetPoint(pos.point or "TOP", UIParent, pos.relativePoint or pos.point or "TOP",
+            (pos.x or 0) / scale, (pos.y or -95) / scale)
+    else
+        frame:SetPoint("TOP", UIParent, "TOP", 0, -95 / scale)
+    end
+    frame:Show()
+    if addon:GetSetting("compassCentered") then self:CenterCompass(frame) end
+    frame:UpdateMouse()
+    self:UpdateCompass(0)
+end
+
+function host:InitializeCompass()
+    hooksecurefunc(addon, "ApplySettings", function() host:ApplyCompassSettings() end)
+    hooksecurefunc(addon, "RefreshNavigation", function() host:ApplyArrowVisibility() end)
+    self:ApplyCompassSettings()
+end
+
+addon.config.defaults.compass = false
+addon.config.defaults.compassWidth = 420
+addon.config.defaults.compassScale = 1
+addon.config.defaults.compassLocked = true
+addon.config.defaults.compassCentered = false
+addon.config.defaults.compassThickness = 2
+addon.config.defaults.showArrow = true
+host.settingsSpec.sections.compass = { label = "Compass line", order = 2 }
+host.settingsSpec.sections.pins.order = 3
+host.settingsSpec.sections.integrations.order = 4
+local function Toggle(key)
+    addon:SetSetting(key, not addon:GetSetting(key))
+    host:ApplyCompassSettings()
+end
+addon.config.commands.compass = { desc = "Toggle the compass line", handler = function() Toggle("compass") end }
+addon.config.commands.arrow = { desc = "Toggle the navigation arrow", handler = function() Toggle("showArrow") end }
+local function Setting(key, label, section, order, kind, extra)
+    local entry = extra or {}
+    entry.key, entry.label, entry.section, entry.order, entry.type = key, label, section, order, kind
+    entry.get = function() return addon:GetSetting(key) end
+    entry.set = function(_, value) addon:SetSetting(key, value); host:ApplyCompassSettings() end
+    table.insert(host.settingsSpec.entries, entry)
+end
+Setting("showArrow", "Show navigation arrow", "appearance", 0, "toggle")
+Setting("compass", "Show compass line", "compass", 1, "toggle")
+Setting("compassLocked", "Lock compass", "compass", 2, "toggle", {
+    desc = "Unlock to drag with the left mouse button. Locked makes the compass click-through.",
+})
+Setting("compassCentered", "Keep horizontally centered", "compass", 3, "toggle", {
+    desc = "Stay centered across the screen. When unlocked, drag up or down to set the height.",
+})
+Setting("compassScale", "Scale", "compass", 4, "slider", {
+    min = .5, max = 2, step = .05, format = "percent",
+    desc = "Resize the line, headings and destination text together.",
+})
+Setting("compassWidth", "Line width", "compass", 5, "slider", { min = 200, max = 1000, step = 20 })
+Setting("compassThickness", "Line thickness", "compass", 6, "slider", { min = 1, max = 4, step = 1,
+    desc = "Thickness of the line and heading ticks before compass scaling." })
+table.insert(host.settingsSpec.entries, { key = "resetCompass", label = "Reset compass position", section = "compass", order = 8,
+    type = "execute", func = function()
+        if host.compassFrame then host.compassFrame:StopDragging() end
+        addon:SetSetting("compassPosition", nil)
+        host:ApplyCompassSettings()
+    end })

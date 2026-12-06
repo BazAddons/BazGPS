@@ -1,0 +1,112 @@
+local addon = BazGPS:GetModule('GPS')
+local function Set(key, value)
+    for _, entry in ipairs(BazGPS.settingsSpec.entries) do if entry.key==key then entry.set(nil,value); return end end
+    error(key)
+end
+local tick=0
+GetTime=function() return tick end
+GetPlayerFacing=function() return 0 end
+UnitFactionGroup=function() return 'Alliance' end
+Enum={UIMapType={Zone=3,Continent=2},FlightPathFaction={Horde=1,Alliance=2,Neutral=3}}
+C_Map.GetBestMapForUnit=function() return 37 end
+C_Map.GetPlayerMapPosition=function() return CreateVector2D(.5,.5) end
+C_Map.GetMapInfo=function(id) return {name='Map '..id,mapType=id==947 and 2 or 3,parentMapID=id==37 and 947 or 0} end
+C_Map.GetWorldPosFromMapPos=function(map,p)
+    local x,y=p:GetXY()
+    return map==99 and 1 or 0,CreateVector2D(-8700+(x-.5)*1000,800+(y-.5)*1000)
+end
+C_Texture={GetAtlasInfo=function() return {width=24,height=24} end}
+local Frame=getmetatable(CreateFrame()).__index
+function Frame:SetAtlas(name) self.atlas=name end
+local flightNodes={
+    {nodeID=1,name='Alliance flight',faction=2,position=CreateVector2D(.6,.5),atlasName='Taxi_Alliance'},
+    {nodeID=2,name='Horde flight',faction=1,position=CreateVector2D(.6,.5),atlasName='Taxi_Horde'},
+    {nodeID=3,name='Neutral flight',faction=3,position=CreateVector2D(.5,.9),atlasName='Taxi_Neutral',isUndiscovered=true},
+    {nodeID=4,name='Bad coordinates',faction=2,position=CreateVector2D(0/0,.5)},
+}
+C_TaxiMap={GetTaxiNodesForMap=function() return flightNodes end}
+C_EncounterJournal={GetDungeonEntrancesForMap=function() return {
+    {areaPoiID=5,name='Native dungeon',position=CreateVector2D(.5,.7),atlasName='Dungeon'},
+} end}
+C_AreaPoiInfo={GetAreaPOIForMap=function() return {6,7} end,GetAreaPOIInfo=function(_,id)
+    if id==6 then return {name='Auction house',position=CreateVector2D(.7,.5),atlasName='poi-auctionhouse'} end
+    return {name='Unrelated event',position=CreateVector2D(.7,.5),atlasName='VignetteEvent'}
+end}
+C_GossipInfo={GetPoiForUiMapID=function() return 42 end,GetPoiInfo=function() return {
+    name='Bank',position=CreateVector2D(.52,.55),textureIndex=9,
+} end}
+C_Minimap={GetPOITextureCoords=function() return .1,.2,.3,.4 end}
+GameTooltip={lines={},IsOwned=function(self,o) return self.owner==o end,
+    SetOwner=function(self,o) self.owner=o end,SetText=function(self,t) self.lines={t} end,
+    AddLine=function(self,t) self.lines[#self.lines+1]=t end,Show=function(self) self.shown=true end,
+    Hide=function(self) self.shown=false; self.owner=nil end}
+Set('compass',true); Set('compassShowQuests',false)
+local target=addon:AddWaypoint(37,.5,.3,'Keep my arrow target')
+Set('compassFlights',true)
+local function Update(dirty)
+    tick=tick+.3
+    if dirty then BazGPS.compassPlaceEvents.scripts.OnEvent(nil,dirty) end
+    BazGPS:UpdateCompass(.3)
+end
+Update('TAXI_NODE_STATUS_CHANGED')
+assert(#BazGPS.compassPlacePoints==2 and #BazGPS.compassPlaceVisible==2) -- faction and duplicates
+assert(addon:GetActiveWaypoint()==target and addon.questID==nil)
+local frame=BazGPS.compassFrame
+assert(frame.questMarkers[1]:IsShown()) -- place filters independent of quest toggle
+local flight
+for _,item in ipairs(frame.questMarkers) do if item.target and item.target.title=='Alliance flight' then flight=item end end
+assert(flight)
+assert(flight.icon.atlas=='Taxi_Alliance' and flight.kind=='flight')
+flight.scripts.OnEnter(flight)
+assert(GameTooltip.lines[1]=='Alliance flight' and GameTooltip.lines[2]:find('Flight master',1,true))
+local frameCount=#SettingsTestFrames
+for i=1,5 do Update() end
+assert(#SettingsTestFrames==frameCount)
+Set('compassPlaceRange',100); Update()
+assert(#BazGPS.compassPlaceVisible==1)
+Set('compassPlaceRange',500); Set('compassDungeons',true)
+Update('ZONE_CHANGED')
+local native,forever
+for _,point in ipairs(BazGPS.compassPlacePoints) do
+    if point.title=='Native dungeon' then native=point end
+    if point.title=='Stormwind Stockade' then forever=point end
+end
+assert(native and native.atlas=='Dungeon')
+assert((forever~=nil)==(clientVersion=='1.60.1'))
+Set('compassServices',true); Update('DYNAMIC_GOSSIP_POI_UPDATED')
+local saved=addon:WaypointStore().services
+assert(#saved==1 and saved[1].title=='Bank' and saved[1].map==37)
+local bank,auction
+for _,point in ipairs(BazGPS.compassPlaceVisible) do
+    if point.title=='Bank' then bank=point end
+    if point.title=='Auction house' then auction=point end
+    assert(point.title~='Unrelated event' and point.title~='Horde flight')
+end
+assert(bank and auction and bank.textureIndex==9)
+local marker=BazGPS:CreateCompassMarker(frame)
+BazGPS:UpdateCompassMarker(marker,bank,0)
+assert(marker.icon.texture==[[Interface\Minimap\POIIcons]] and marker.icon.uv[1]==.1)
+BazGPS:UpdateCompassMarker(marker,auction,0)
+assert(marker.icon.atlas=='poi-auctionhouse' and marker.icon.uv[1]==0)
+C_GossipInfo=nil; Update('ZONE_CHANGED')
+local retained=false
+for _,point in ipairs(BazGPS.compassPlaceVisible) do if point.title=='Bank' then retained=true end end
+assert(retained and #saved==1) -- directions persist after guard flag disappears
+saved[2]={id=43,map=99,x=.5,y=.5,title='Other continent'}
+Update('ZONE_CHANGED'); for _,point in ipairs(BazGPS.compassPlaceVisible) do assert(point.title~='Other continent') end
+Set('compassFlights',false); Set('compassDungeons',false); Set('compassServices',false)
+for _,item in ipairs(frame.questMarkers) do assert(not item:IsShown()) end
+assert(addon:GetActiveWaypoint()==target)
+-- Bounded nearest-place selection with dense map data and unavailable APIs.
+flightNodes={}
+for i=1,100 do flightNodes[i]={nodeID=i,name='Flight '..i,faction=2,position=CreateVector2D(.5+i/1000,.5)} end
+Set('compassFlights',true); Update('TAXI_NODE_STATUS_CHANGED')
+assert(#BazGPS.compassPlaceVisible==64 and BazGPS.compassPlaceVisible[64].distance<65)
+local clustered=false
+for _,item in ipairs(frame.questMarkers) do
+    if item:IsShown() and item.tooltipTargets and #item.tooltipTargets==64 then clustered=true end
+end
+assert(clustered)
+C_TaxiMap.GetTaxiNodesForMap=function() error('restricted') end
+Update('TAXI_NODE_STATUS_CHANGED'); assert(#BazGPS.compassPlaceVisible==0)
+assert(addon:GetActiveWaypoint()==target)

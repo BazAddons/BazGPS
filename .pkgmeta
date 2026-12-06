@@ -1,0 +1,21 @@
+package-as: BazGPS
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .git
+  - .github
+  - .gitignore
+  - .gitattributes
+  - .pkgmeta
+  - .release
+  - .env
+  - .venv
+  - tests
+  - Media
+  - README.md
+  - RELEASING.md
+  - CHANGELOG.md
+  - extraction.json

@@ -1,0 +1,122 @@
+# BazGPS
+
+A self-contained waypoint arrow, compass, and smooth terrain map for World of Warcraft.
+Originally extracted from BazUI's APS module; maintained here as an independent addon.
+Supports Retail and Forever. BazUI, BazCore and TomTom are not required.
+Navigation calculations, waypoint storage and the 108-direction arrow renderer
+are owned by this addon. It points directly at a destination; it does not
+calculate routes around terrain or choose transport connections.
+
+- `/gps` or `/bazgps`: settings (also available in Blizzard's addon settings).
+- `/gps way 42 65 Destination`: navigate in the current zone.
+- `/gps way Elwynn Forest 42 65 Destination`: navigate in a named zone.
+- `/gps way #37 42 65 Destination`: navigate by map ID.
+- `/gps back Home`: save your current position.
+- `/gps closest`, `/gps list`, `/gps clear`: manage navigation.
+- `/gps paste`: paste several supported waypoint commands.
+- `/gps preview`: preview the arrow; hold Shift to drag it.
+- `/gps status`: check optional integration connections.
+
+Conventional `/way`, `/wayb`, `/cway` and `/ttpaste` aliases are available when
+unclaimed. When TomTom is installed, it keeps its aliases; use `/gps way` for
+BazGPS. Pasted `/way` lines work in BazGPS regardless of alias ownership.
+
+The arrow shows distance, estimated travel time while moving, arrival status
+and available super-tracked quest destinations. Manual waypoints take priority
+over automatic quest tracking. Arrow size and position persist across reloads.
+Waypoints are stored separately for each character in `BazGPSDB`.
+
+Settings use the same embedded BazSettings renderer as BazBars, with General,
+Arrow, Compass, Map and Integrations tabs. A User Manual appears beneath BazGPS in
+Blizzard's addon settings. Both addons work independently and keep separate data.
+
+Optional **compass line**: enable it under `/gps` > Compass, or use
+`/gps compass`. This is a thin horizontal rule with heading ticks, cardinal
+labels and Blizzard's waypoint or quest marker for the tracked destination, without a background
+band. It shows the target name and distance below the line. Destinations
+behind you sit at the nearest edge and are labelled "behind". In the Compass
+tab, turn off **Lock compass** to drag with the left mouse button, then lock
+it to make it click-through. **Scale** resizes the whole display (50–200%),
+including headings and destination text; **Line width** changes its length.
+**Line thickness** adjusts the rule and ticks (default 2). **Keep horizontally
+centered** anchors the compass to the screen center as the window changes;
+when unlocked, dragging then adjusts only its height.
+Scale changes keep its center in place. Scale, lock and position are saved;
+the position can also be reset from this tab. The compass starts locked.
+The line ends use the same arrows as Blizzard's sliders. Quest markers use
+the game's tracker artwork, switching to a question mark when ready to turn in.
+`/gps arrow` toggles the original arrow independently, so either display or
+both can be used. The compass is off by default.
+
+**Map > Smooth terrain map** adds cursor-anchored smooth zoom to Blizzard's
+normal world-map window. At close zoom, the painted map blends into stitched
+terrain tiles from the game's own texture files. Blizzard's quest log, player
+marker and BazGPS pins remain on the same canvas. The HUD minimap is unchanged.
+Disable the OpenMap addon and reload to use this option. It starts on for new
+settings and preserves existing saved choices. Switching it off restores normal
+map zoom. Maps with no supported outdoor
+terrain, including underground interiors, keep their standard artwork.
+Native map changes requested in combat apply afterward. The standard map
+controls still select zones and continents. See Map/README.md for source credits.
+
+**Map > Remove fog of war** reveals unexplored artwork on supported maps, using
+the game's own textures. It starts off and works independently of smooth zoom.
+Switching it off restores the normal artwork. It does not grant exploration
+progress; close-up terrain always shows the full landscape.
+
+**Compass places**: optional Flight masters, Dungeon entrances and Town services
+filters show native icons, names and distances. Places range defaults to 2,000
+yards; up to 64 nearby places are grouped with overlapping quest directions.
+Town services includes game-provided service markers and directions you request
+from city guards, remembered per character. It is not a complete vendor/trainer
+directory. These filters start off and do not replace your arrow destination.
+Forever entrance coordinates are adapted from OpenMap's MIT-licensed data.
+
+**Show other quests** includes located quests from your whole quest log,
+including unwatched quests. Hover a marker to see its quest name and distance.
+Overlapping directions group under a count; the tooltip lists every destination.
+Quests without an available location or on another continent cannot be placed.
+While dead or a ghost, the compass prioritizes your corpse using Blizzard's
+minimap gravestone artwork, when a location is available. Resurrection restores
+your selected destination. These compass markers do not change the arrow's
+target, saved waypoints, or Blizzard's tracked quest.
+
+General includes **Font**, **Text size** and **Text outline** for both displays,
+using BazSettings' font selection and language fallback. Text size is applied
+before compass scale. **Hide minimap cluster** is off by default; enable it
+for a compass-only layout. Turn it off to restore a cluster hidden by BazGPS.
+Visibility changes requested during combat wait until combat ends.
+**Settings launcher** offers **Minimap button**, **Addon compartment menu**, or
+**Off**, matching BazBars. Each addon has its own choice. The menu option falls
+back to the minimap button on clients without the compartment. `/gps` remains
+available with the launcher off or the minimap cluster hidden.
+
+On the world map, **Shift + right-click** to save a pin and immediately track
+it with the arrow. Left-click any saved BazGPS pin to track it again.
+Right-click a pin for Track, Stop tracking, Rename and Remove options;
+Shift + right-click that pin to remove it directly. Renaming updates the
+tooltip, arrow title and saved destination. Pins follow map zoom and pan, appear
+on their zone and compatible parent maps, and persist across reloads. Normal
+right-click on empty map space still zooms out. Disable map pins in `/gps` settings if desired.
+
+TomTom and Zygor integrations are off initially. Enable one in settings to use
+its target in BazGPS and suppress its original arrow. Disabling the integration
+restores its display. The provider remains responsible for any route guidance.
+
+Install the ZIP into `Interface/AddOns` with `BazGPS/BazGPS.toc` directly inside.
+If BazUI is installed, disable its APS module and reload to avoid competing
+arrows and command handlers. Existing BazUI settings are not read or modified.
+v011 has been tested in game on Forever. Automated behavior checks cover both clients;
+Retail still needs in-game confirmation.
+
+Development: edit the addon files directly in this repository. No BazUI checkout or
+extraction step is required. Install test dependencies with
+`python -m pip install -r tests/requirements.txt`, then run `python tests/validate.py`.
+See [RELEASING.md](RELEASING.md) for version tags and CurseForge publishing.
+`extraction.json` preserves the original extraction provenance.
+
+GPL-2.0-or-later; see LICENSE.
+
+Other addons can call `BazGPS:AddWaypoint(mapID, x, y, title)` after login;
+coordinates use the normalized 0..1 range. `GetActiveWaypoint()`,
+`ClearNavigation(remove)` and `TrackQuest(questID)` are also exposed on BazGPS.

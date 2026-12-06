@@ -1,0 +1,69 @@
+-- SPDX-License-Identifier: GPL-2.0-or-later
+BazGPS:RegisterUserGuide("BazGPS", {
+    title = "BazGPS",
+    intro = "Waypoint navigation with an arrow, a thin compass line, or both. BazGPS works independently of BazUI, BazBars and other navigation addons.",
+    pages = {
+        { title = "Getting started", blocks = {
+            { type = "list", items = {
+                "Open the world map and Shift + right-click a destination to save and track it.",
+                "Open /gps settings. The Arrow and Compass tabs control each display independently.",
+                "Hold Shift to drag the arrow. For the compass, turn off Lock compass in its tab and drag with the left mouse button. Positions are saved across reloads.",
+                "BazGPS points directly toward a destination. It does not plan routes around terrain or choose transport connections.",
+            } },
+        } },
+        { title = "Arrow", blocks = {
+            { type = "paragraph", text = "The Arrow tab has the visibility switch, size and preview controls. The arrow shows your destination, distance and estimated travel time while moving. Preview lets you place it without an active destination. Outside preview, it appears when navigation has a target." },
+        } },
+        { title = "Compass line", blocks = {
+            { type = "paragraph", text = "Keep horizontally centered anchors the compass to the center of the screen even when the window changes. When unlocked, dragging then moves it only up and down. Line thickness adjusts the rule and ticks, which start at 2." },
+            { type = "paragraph", text = "Enable the line in the Compass tab. Scale resizes the whole display, including text, from 50% to 200%; Line width adjusts its length. Turn off Lock compass to drag it with the left mouse button, then lock it to make it click-through. Scale, lock and position are saved. Reset compass position returns it to the top of the screen." },
+            { type = "paragraph", text = "Cardinal headings move with your facing. Saved destinations use Blizzard's waypoint pin. Quests use the game's tracker icons, including a question mark when ready to turn in. The destination name and distance appear below. A destination behind you stays at an edge and is labelled behind. The line ends use Blizzard's slider arrows." },
+            { type = "note", text = "The compass starts off. You can enable both displays, or use the compass alone by turning off Show navigation arrow in the Arrow tab." },
+            { type = "paragraph", text = "Show other quests includes located quests from the entire quest log, including unwatched quests. Hover markers for their names and distances. Overlapping directions have a count and a tooltip listing every destination. Locations the game cannot provide, including quests on another continent, are omitted." },
+            { type = "paragraph", text = "Flight masters, Dungeon entrances and Town services are separate switches, initially off. Places range limits their distance (2,000 yards by default). Up to 64 nearby places share the same hover tooltips and direction grouping as quests. Flight masters are filtered to your faction. These filters do not change your arrow destination." },
+            { type = "paragraph", text = "Town services includes service markers supplied by the game and directions you request from city guards. Guard locations are remembered for your character, so the compass can show them again after the map flag disappears. This is not a complete vendor or trainer directory." },
+            { type = "paragraph", text = "While dead or a ghost, the compass points to your corpse with Blizzard's minimap gravestone icon when its location is available. Your selected destination returns after resurrection. These compass markers do not change your saved waypoints, arrow target, or Blizzard's selected quest." },
+        } },
+        { title = "Text and minimap", blocks = {
+            { type = "paragraph", text = "Settings launcher in General chooses Minimap button, Addon compartment menu, or Off. This works the same as BazBars, with a separate saved choice for each addon. The menu option falls back to the minimap button if the client has no compartment menu. Use /gps to open settings with the launcher off or minimap cluster hidden." },
+            { type = "paragraph", text = "General contains Font, Text size and Text outline for both displays. Text size is applied before compass scaling. The font picker offers the bundled DorisPP and readable game fonts; the shared font code falls back for characters a face cannot draw." },
+            { type = "paragraph", text = "Hide minimap cluster is off by default. Enable it if you prefer a compass-only layout. Turning it off restores the cluster when BazGPS hid it. Changes requested in combat apply when combat ends." },
+        } },
+        { title = "Map pins", blocks = {
+            { type = "list", items = {
+                "Shift + right-click empty map space: save and track a new pin.",
+                "Left-click a saved BazGPS pin: track that destination.",
+                "Right-click a pin: Track, Stop tracking, Rename or Remove pin.",
+                "Shift + right-click a pin: remove it immediately.",
+                "Normal right-click on empty map space still zooms out. Turning map pins off in General keeps your saved destinations.",
+            } },
+            { type = "paragraph", text = "Names appear in the map tooltip and navigation displays. Waypoints are saved separately for each character. Stop tracking keeps the saved pin; Remove pin deletes it." },
+        } },
+        { title = "World map", blocks = {
+            { type = "paragraph", text = "Map > Smooth terrain map uses Blizzard's normal world-map window. Scroll to zoom smoothly around the point under your cursor. At close zoom, the map artwork blends into stitched terrain tiles from the game's own files. The HUD minimap is separate and unchanged." },
+            { type = "paragraph", text = "Blizzard's quest log and map pins remain available, including BazGPS Shift + right-click waypoints. The standard map controls select zones and continents. Smooth terrain map starts on for new settings; your existing saved choice is preserved. Turn it off to restore normal map zoom. Disable OpenMap and reload to use this standalone feature." },
+            { type = "paragraph", text = "Remove fog of war reveals unexplored areas on supported map artwork and starts off. It works independently of smooth zoom. Turning it off restores normal exploration artwork. This changes the display only, without granting exploration progress. Close-up terrain always shows the full landscape." },
+            { type = "note", text = "Unsupported maps and underground interiors keep their normal artwork. Changes to native zoom wait until combat ends. Terrain tile indexes and cursor-anchored zoom are adapted from OpenMap; its MIT license is included in Map/LICENSE-OpenMap.txt." },
+        } },
+        { title = "Commands", blocks = {
+            { type = "table", columns = { "Command", "Action" }, rows = {
+                { "/gps", "Open settings. /bazgps also works." },
+                { "/gps way 42 65 Home", "Save and track coordinates in the current zone." },
+                { "/gps way Elwynn Forest 42 65 Home", "Save a destination in a named zone; #mapID also works." },
+                { "/gps back Home", "Save your current position." },
+                { "/gps closest", "Track the closest saved waypoint." },
+                { "/gps list", "List saved waypoints." },
+                { "/gps clear", "Stop navigation without deleting saved waypoints." },
+                { "/gps paste", "Import several supported /way commands." },
+                { "/gps arrow | /gps compass", "Toggle the arrow or compass independently." },
+                { "/gps preview", "Toggle the arrow placement preview." },
+                { "/gps status", "Show optional navigation-addon connections." },
+            } },
+            { type = "paragraph", text = "Conventional /way, /wayb, /cway and /ttpaste aliases are used only when unclaimed. With TomTom installed, use /gps way for BazGPS. Pasted /way lines work regardless of alias ownership." },
+        } },
+        { title = "Quests and integrations", blocks = {
+            { type = "paragraph", text = "Available super-tracked quest destinations can supply navigation. Your manually selected waypoint takes priority over automatic quest tracking. TomTom and Zygor integrations are off by default. Enabling one uses its destination and hides its original arrow; disabling it restores that display. The provider still controls any route guidance." },
+            { type = "note", text = "If BazUI is also loaded, disable its APS module and reload to avoid duplicate arrows and competing waypoint commands." },
+        } },
+    },
+})

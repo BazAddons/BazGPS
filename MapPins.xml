@@ -1,0 +1,13 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Frame name="BazGPSMapPinTemplate" mixin="MapCanvasPinMixin,BazGPSMapPinMixin" virtual="true" enableMouse="true">
+        <Size x="20" y="24"/>
+        <Layers>
+            <Layer level="OVERLAY">
+                <Texture parentKey="Icon">
+                    <Size x="24" y="28"/>
+                    <Anchors><Anchor point="CENTER"/></Anchors>
+                </Texture>
+            </Layer>
+        </Layers>
+    </Frame>
+</Ui>
