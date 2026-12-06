@@ -1,5 +1,6 @@
 # 012-preview
 
+- Fixed fog-of-war removal querying uninitialized zoom levels when first opening or resizing the world map.
 - Reduced the compass gravestone icon slightly to balance it with quest markers.
 - Added a Forever-only Routes tab with named-place search, travel preferences, and the current itinerary.
 - Adapted Mapzeroth's MIT routing engine and Forever data, with its license and attribution included. Mapzeroth does not need to be installed.

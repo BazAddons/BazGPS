@@ -6,12 +6,6 @@ local addon = host:GetModule("GPS")
 local M = host.WorldMap
 local STEP, RATE = 1.25, 14
 
-local function HasZoomLevels(levels)
-    local first = type(levels) == "table" and levels[1]
-    local scale = type(first) == "table" and M.Number(first.scale)
-    return scale and scale > 0
-end
-
 function M:ConflictingOwner()
     return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("OpenMap")
 end
@@ -30,7 +24,7 @@ function M:Restore()
     end
     -- Before the map's first opening both tables are nil. That is not
     -- ownership, and Blizzard's ResetZoom requires zoomLevels[1].
-    if self.levels and self.sc.zoomLevels == self.levels and HasZoomLevels(self.nativeLevels) then
+    if self.levels and self.sc.zoomLevels == self.levels and M.HasZoomLevels(self.nativeLevels) then
         self.sc.zoomLevels, self.sc.baseScale = self.nativeLevels, self.nativeBase
         self.sc:ResetZoom()
     end
@@ -53,7 +47,7 @@ function M:Configure()
     -- WorldMapFrame can exist at login before its native zoom setup. Wait
     -- for CreateZoomLevels (already hooked) before taking a restore snapshot.
     local sc = self.sc
-    if not HasZoomLevels(sc.zoomLevels) or not M.Number(sc.baseScale) or sc.baseScale <= 0 then
+    if not M.HasZoomLevels(sc.zoomLevels) or not M.Number(sc.baseScale) or sc.baseScale <= 0 then
         self.active, self.anim, self.geometry = false, nil, nil
         self:HideTerrain()
         return

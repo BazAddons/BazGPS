@@ -9,6 +9,11 @@ host.WorldMap = M
 private.MapTiles = nil
 
 function M.Number(value) return addon:ReadableNumber(value) end
+function M.HasZoomLevels(levels)
+    local first = type(levels) == "table" and levels[1]
+    local scale = type(first) == "table" and M.Number(first.scale)
+    return scale and scale > 0
+end
 function M.Clamp(value, lo, hi) return math.max(lo, math.min(hi, value)) end
 function M.Smooth(value, lo, hi)
     local t = M.Clamp((value - lo) / (hi - lo), 0, 1)

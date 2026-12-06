@@ -36,6 +36,11 @@ function M:RefreshExploration(force)
     local map, sc = self.map, self.sc
     if not map or not sc or not map:IsShown() or addon:GetSetting("removeFogOfWar") ~= true
         or self:ConflictingOwner() then return self:HideExploration() end
+    -- GetCurrentLayerIndex iterates Blizzard's zoomLevels. First-show/layout
+    -- callbacks can run before CreateZoomLevels has assigned that table.
+    -- Its completion hook retries Configure, including this reveal, even
+    -- when smooth terrain is disabled. Hide stale art until then.
+    if not M.HasZoomLevels(sc.zoomLevels) then return self:HideExploration() end
     local mapID = map:GetMapID()
     if InCombatLockdown() then
         self.pending = true

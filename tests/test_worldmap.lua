@@ -23,7 +23,7 @@ local locations = {
     [88]={mapType=3,instance=99,north=1,west=1,dn=-1,dw=-1},
 }
 C_Map.GetMapInfo=function(id) local info=locations[id]; if info then info.mapID=id end; return info end
-C_Map.GetMapArtLayers=function() return {{layerWidth=1000,layerHeight=666.666666}} end
+C_Map.GetMapArtLayers=function() return {{layerWidth=1000,layerHeight=666.666666,tileWidth=256,tileHeight=256}} end
 C_Map.GetMapChildrenInfo=function(id) if id==947 then return {{mapID=1415},{mapID=1414}} end return {} end
 C_Map.GetMapRectOnMap=function(id) if id==1415 then return .55,.95,.1,.9 else return .05,.45,.1,.9 end end
 C_Map.GetWorldPosFromMapPos=function(id,point)
@@ -48,11 +48,28 @@ function sc:GetLeft() return 0 end
 function sc:GetTop() return 533.333333 end
 function sc:GetMap() return map end
 function sc:GetCanvasScale() return self.currentScale or self.baseScale end
+function sc:GetCurrentLayerIndex()
+    -- Match Blizzard's dependency: querying the layer iterates zoomLevels.
+    self.layerQueries = (self.layerQueries or 0) + 1
+    local bestIndex = 1
+    for i, level in ipairs(self.zoomLevels) do
+        if (self:GetCanvasScale() or 1) >= level.scale then bestIndex = i end
+    end
+    return self.zoomLevels[bestIndex].layerIndex
+end
 function sc:GetCurrentScrollX() return self.currentScrollX or .5 end
 function sc:GetCurrentScrollY() return self.currentScrollY or .5 end
 function sc:SetMouseWheelZoomMode(mode) assert(not combat); self.mouseWheelZoomMode=mode end
 function sc:CreateZoomLevels()
     assert(not combat)
+    -- A layout notification can reenter BazGPS before this function has
+    -- assigned its new table (the first-open stack reported in game).
+    if self.reenterLayout then
+        self.zoomLevels, self.baseScale = nil, nil
+        self.scripts.OnSizeChanged(self)
+        map.scripts.OnShow(map)
+        assert(not M.exploration or not M.exploration:IsShown())
+    end
     self.baseScale=math.min(self:GetWidth()/1000,self:GetHeight()/666.666666)
     self.zoomLevels={{scale=self.baseScale,layerIndex=1},{scale=self.baseScale*2,layerIndex=1}}
 end
@@ -90,6 +107,11 @@ function map:GetPinFrameLevelsManager() return levels end
 map.id=1429
 local nativeWheel=0
 sc:SetScript('OnMouseWheel',function() nativeWheel=nativeWheel+1 end)
+local startupReveal = M.reveal
+M.reveal = {[77]={['16:16:8:16']='101'}}
+C_Map.GetMapArtID = function() return 77 end
+C_MapExplorationInfo = {GetExploredMapTextures=function() return {} end}
+BazGPSDB.removeFogOfWar = true
 M:Attach(); assert(not M.active and not M.terrain)
 local toggle
 for _,entry in ipairs(BazGPS.settingsSpec.entries) do if entry.key=='terrainMap' then toggle=entry end end
@@ -107,8 +129,25 @@ toggle.set(nil,true)
 assert(not M.active and M.levels==nil and sc.zoomLevels==nil and sc.mouseWheelZoomMode==2)
 sc.zoomLevels={}; M:Configure()
 assert(not M.active and #sc.zoomLevels==0 and sc.resets==nil)
+assert(sc.layerQueries == nil, 'never query the native layer before zoom initialization')
 sc.zoomLevels=nil
 toggle.set(nil,false); assert(sc.resets==nil)
+-- Fog removal also works with terrain disabled. First-show and nested size
+-- callbacks wait, then the existing CreateZoomLevels hook retries the reveal.
+map:Hide(); map:Show()
+assert(sc.layerQueries == nil and not M.exploration)
+sc.reenterLayout = true
+sc:CreateZoomLevels(); sc:ResetZoom()
+assert(not M.active and M.exploration:IsShown())
+local startupPoolSize = #M.explorationTextures
+sc:CreateZoomLevels()
+assert(M.exploration:IsShown() and #M.explorationTextures == startupPoolSize)
+toggle.set(nil,true)
+sc:CreateZoomLevels()
+assert(M.active and M.exploration:IsShown(), 'both map features recover after nested layout initialization')
+sc.reenterLayout = false
+BazGPSDB.removeFogOfWar = false; M:RefreshExploration()
+M.reveal = startupReveal
 toggle.set(nil,true)
 sc:CreateZoomLevels(); sc:ResetZoom()
 assert(M.active and M.nativeLevels and #M.nativeLevels==2)
