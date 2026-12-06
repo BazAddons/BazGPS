@@ -29,6 +29,7 @@ function Frame:SetScript(key,fn)
     if key=='OnEnter' or key=='OnLeave' then self.mouseMotion=true; self.mouseClicks=true end
 end
 local map=CreateFrame('Frame',nil,UIParent)
+map.BorderFrame=CreateFrame('Frame',nil,map)
 local sc=CreateFrame('Frame',nil,map)
 map.ScrollContainer=sc; sc.Child=CreateFrame('Frame',nil,sc)
 sc:SetSize(800,533.333333); sc.Child:SetSize(1000,666.666666)
@@ -133,7 +134,9 @@ local badge=M.badges[1]; badge.scripts.OnEnter()
 playerX=playerX+.001; M:Tick(.05)
 assert(M.hovered==badge and GameTooltip.shown, 'movement preserves a stationary hover tooltip')
 assert(M.hovered==badge); map:Hide(); assert(not M.frame:IsShown() and not D.frame:IsShown() and not M.hovered)
-map:Show(); M:Tick(.05); assert(M.frame:IsShown())
+map:Show()
+assert(D.frame:IsShown() and D.toggle:IsShown(), 'opening the map immediately restores Directions')
+M:Tick(.05); assert(M.frame:IsShown())
 local settings={}; for _,e in ipairs(BazGPS.settingsSpec.entries) do settings[e.key]=e end
 settings.routesMapAnimate.set(nil,false); M:Tick(.05)
 assert(#M.marching==0 and routes.plan==plan, 'reduced motion is visual only')
@@ -207,8 +210,11 @@ clickTab(); assert(routes.window:IsShown(), 'small maps can still open the itine
 sc:SetWidth(800); M:Tick(.05); assert(D.frame:IsShown())
 sc:SetHeight(300); M:Tick(.05); assert(not D.frame:IsShown())
 sc:SetHeight(533.333333); M:Tick(.05); assert(D.frame:IsShown())
+local rowHeight=D.rows[1]:GetHeight()
 sc:SetHeight(1000); M:Tick(.05)
 assert(D.height>800 and D.height<=1000-48-44 and not D.bar:IsShown(), "five steps use the tall map and fit without scrolling")
+assert(D.rows[1]:GetHeight()==rowHeight and D.scroll:GetHeight()>D.content:GetHeight(),
+    "spare map height goes below the steps")
 assert(D.frame.template=="ButtonFrameTemplate" and D.frame.noPortrait and D.toggle.template=="LargeSideTabButtonTemplate")
 assert(D.rows[1].number.justifyH=="CENTER" and D.rows[1].number.justifyV=="MIDDLE" and D.rows[1].number.point[2]==D.rows[1].circle)
 sc:SetHeight(533.333333); M:Tick(.05)
@@ -236,6 +242,22 @@ M:Tick(.05)
 assert(D.height<300 and not D.bar:IsShown(), 'one-step routes fit their contents without empty space or scrollbar')
 assert(D.scroll:GetHeight()==D.content:GetHeight() and D.scroll:GetVerticalScroll()==0)
 assert(D.recalculate.template=='UIPanelButtonTemplate' and D.stop.template=='UIPanelButtonTemplate', 'actions use the native button skin')
-map:Hide(); assert(not D.frame:IsShown() and not D.toggle:IsShown())
-map:Show(); M:Tick(.05); D.stop:Click()
+assert(D.clip.parent==map.BorderFrame, 'the drawer belongs to the map chrome')
+for _, expanded in ipairs({true,false}) do
+    D:SetExpanded(expanded)
+    for opening=1,6 do
+        map:Hide(); assert(not D.frame:IsShown() and not D.toggle:IsShown())
+        scale=nil
+        map:Show()
+        map:OnMapChanged()
+        M:Tick(.05)
+        assert(D.clip:IsShown() and D.toggle:IsShown() and D.frame:IsShown()==expanded,
+            'Directions survives map reset before the trail canvas is ready on opening '..opening)
+        assert(not M.frame:IsShown() and not D.clip:GetScript('OnUpdate'))
+        scale=.8; M:Tick(.05)
+        assert(M.frame:IsShown() and D.frame:IsShown()==expanded and BazGPSDB.routesDirections==expanded)
+    end
+end
+clickTab(); advance(.23); D.stop:Click()
 assert(not routes.point and not D.frame:IsShown() and not D.toggle:IsShown())
+map:Hide(); map:Show(); assert(not D.toggle:IsShown(), 'reopening without a destination keeps Directions hidden')

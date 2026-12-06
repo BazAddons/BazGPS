@@ -59,8 +59,8 @@ assert(flight)
 assert(flight.icon.atlas=='Taxi_Alliance' and flight.kind=='flight')
 flight.scripts.OnEnter(flight)
 Update()
-assert(BazGPS.compassPreview.rows[1].name:GetText()=='Alliance flight'
-    and BazGPS.compassPreview.rows[1].detail:GetText():find('Flight master',1,true))
+assert(BazGPS.compassPreview.lines[1]=='Alliance flight'
+    and BazGPS.compassPreview.lines[2]:find('Flight master',1,true))
 local frameCount=#SettingsTestFrames
 for i=1,5 do Update() end
 assert(#SettingsTestFrames==frameCount)

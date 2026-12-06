@@ -10,6 +10,8 @@ local TAB_TOP = 28
 local SLIDE_SECONDS = .22
 local INK = {.14, .08, .035}
 local MUTED_INK = {.29, .19, .11}
+local GOLD = {1, .82, .36}
+local CREAM = {1, .94, .81}
 local names = { foot="Walk", flight="Flight", boat="Transport", ability="Portal / spell" }
 
 local function Text(parent, font, x, y, color)
@@ -58,9 +60,12 @@ function D:DisplayDrawer(expanded, width, available, animate)
         self.clip:SetSize(width + self.toggle:GetWidth() + 12, math.max(available + 10, self.toggle:GetHeight() + TAB_TOP + 8))
         self.frame:SetWidth(width)
     end
-    if not resized and expanded == self.expanded and self.slide ~= nil then return end
     self.clip:Show()
     self.toggle:Show()
+    if not resized and expanded == self.expanded and self.slide ~= nil then
+        if expanded and not self.frame:IsShown() then self.frame:Show() end
+        return
+    end
     self.toggle.tooltipText = expanded and "Hide directions" or "Show directions"
     self.toggle.SelectedTexture:SetShown(expanded)
     if expanded ~= self.expanded or self.slide == nil then
@@ -107,7 +112,8 @@ end
 function D:Ensure(overlay)
     if self.frame then return true end
     if InCombatLockdown() then return false end
-    self.clip = CreateFrame("Frame", nil, overlay.sc)
+    -- Share the native map controls' drawing layer across minimize/maximize and reopen.
+    self.clip = CreateFrame("Frame", nil, overlay.map.BorderFrame or overlay.map)
     self.clip:SetPoint("TOPLEFT", overlay.sc, "TOPLEFT", 0, -TOP_INSET)
     self.clip:SetClipsChildren(true)
     self.clip:EnableMouse(false)
@@ -126,29 +132,21 @@ function D:Ensure(overlay)
     self.close:SetScript("OnClick", function() D:SetExpanded(false) end)
 
     local page = f:CreateTexture(nil, "ARTWORK")
-    page:SetPoint("TOPLEFT", 6, -22)
+    self.page = page
     page:SetPoint("BOTTOMRIGHT", -6, 6)
-    local bookPage = C_Texture.GetAtlasInfo("spellbook-Page-Right-C60")
-    if bookPage then
-        page:SetAtlas("spellbook-Page-Right-C60")
-        -- Skip the strip of artwork normally tucked under the spellbook tabs.
-        if bookPage.topTexCoord and bookPage.bottomTexCoord and not bookPage.tilesVertically then
-            local top = bookPage.topTexCoord + (bookPage.bottomTexCoord - bookPage.topTexCoord) * .07
-            page:SetTexCoord(bookPage.leftTexCoord, bookPage.rightTexCoord, top, bookPage.bottomTexCoord)
-        end
-    elseif C_Texture.GetAtlasInfo("QuestDetailsBackgrounds") then
+    if C_Texture.GetAtlasInfo("QuestDetailsBackgrounds") then
         page:SetAtlas("QuestDetailsBackgrounds")
     else
         page:SetColorTexture(.78, .64, .43, 1)
     end
-    self.title = Text(f, "GameFontNormalLarge", 18, -39)
+    self.title = Text(f, "GameFontNormalLarge", 18, -39, GOLD)
     self.title:SetWordWrap(true)
-    self.summary = Text(f, "GameFontNormalLarge", 18, 0)
+    self.summary = Text(f, "GameFontNormalLarge", 18, 0, CREAM)
     self.summary:SetWordWrap(false)
-    self.etaLabel = Text(f, "GameFontNormalSmall", 18, 0, MUTED_INK)
-    self.status = Text(f, "GameFontNormal", 0, 0)
+    self.etaLabel = Text(f, "GameFontNormalSmall", 18, 0, CREAM)
+    self.status = Text(f, "GameFontNormal", 0, 0, GOLD)
     self.status:SetJustifyH("RIGHT")
-    self.stepLabel = Text(f, "GameFontNormalSmall", 0, 0, MUTED_INK)
+    self.stepLabel = Text(f, "GameFontNormalSmall", 0, 0, CREAM)
     self.stepLabel:SetJustifyH("RIGHT")
     self.stepLabel:SetText("steps")
     self.track=Fill(f,"OVERLAY",.35,.23,.09,.5); self.track:ClearAllPoints(); self.track:SetHeight(2)
@@ -236,11 +234,6 @@ function D:Update(overlay,animate)
     local available=math.max(0,overlay.sc:GetHeight()-TOP_INSET-BOTTOM_INSET-4)
     self.compact=available<260 or overlay.sc:GetWidth()<width+self.toggle:GetWidth()+20
     local expanded=gps:GetSetting("routesDirections")~=false and not self.compact
-    if not InCombatLockdown() then
-        local level=overlay.top:GetFrameLevel()+10
-        if self.frame:GetFrameLevel()~=level then self.frame:SetFrameLevel(level) end
-        if self.toggle:GetFrameLevel()~=level+1 then self.toggle:SetFrameLevel(level+1) end
-    end
     self:DisplayDrawer(expanded, width, available, animate)
     if not expanded then return end
     local plan,model=routes.plan,routes.model
@@ -273,6 +266,8 @@ function D:Update(overlay,animate)
     self.status:ClearAllPoints(); self.status:SetPoint("TOPRIGHT",-16,-etaY-3)
     self.stepLabel:ClearAllPoints(); self.stepLabel:SetPoint("TOPRIGHT",-16,-etaY-26)
     self.bodyTop=etaY+56
+    -- The template's rock background backs the header; parchment begins at the divider.
+    self.page:SetPoint("TOPLEFT",6,-self.bodyTop+10)
     self.track:ClearAllPoints(); self.track:SetPoint("TOPLEFT",16,-self.bodyTop+10); self.track:SetWidth(width-32)
     self.progress:ClearAllPoints(); self.progress:SetPoint("TOPLEFT",16,-self.bodyTop+10)
     self.progress:SetWidth(math.max(.01,(width-32)*math.min(1,(current-1)/math.max(1,total))))
@@ -280,12 +275,6 @@ function D:Update(overlay,animate)
     self.empty:SetText(routes.reason or "Finding the best way to your destination..."); self.empty:SetShown(total==0)
     self.hint:SetShown(total>0)
     local bodyHeight = available - self.bodyTop - 72
-    local rowHeight = 68
-    if total > 1 then
-        -- Give longer trips room to breathe while keeping short trips compact.
-        local share = math.floor((bodyHeight - (total - 1) * 4) / total)
-        rowHeight = math.max(rowHeight, math.min(share, 48 + total * 20))
-    end
     local y,activeY,used=0,0,0; self.pending=nil
     for i,step in ipairs(plan and plan.steps or {}) do
         local row=self:Row(i)
@@ -296,17 +285,10 @@ function D:Update(overlay,animate)
         row.step=step; row:ClearAllPoints(); row:SetPoint("TOPLEFT",self.content,"TOPLEFT",0,-y)
         row:SetWidth(width-32); row.text:SetWidth(width-84)
         row.text:SetText(step.text or step.name or "Travel to next stop")
-        local naturalHeight=math.max(68,row.text:GetStringHeight()+44)
-        local h=math.max(rowHeight,naturalHeight)
-        local inset=math.floor((h-naturalHeight)/2)
-        row.circle:SetPoint("TOPLEFT",8,-8-inset)
-        row.mode:SetPoint("TOPLEFT",42,-10-inset)
-        row.time:SetPoint("TOPRIGHT",-10,-10-inset)
-        row.text:SetPoint("TOPLEFT",42,-30-inset)
-        row.connector:SetPoint("TOPLEFT",19,-34-inset)
+        local h=math.max(52,row.text:GetStringHeight()+40)
         row:SetHeight(h); row:SetAlpha(done and .7 or 1)
         row.number:SetText(i)
-        row.connector:SetHeight(h-32-inset); row.connector:SetShown(i<total)
+        row.connector:SetHeight(h-32); row.connector:SetShown(i<total)
         row.mode:SetText(active and "NOW · "..(names[style] or "Travel") or names[style] or "Travel")
         row.mode:SetWidth(width-150); row.mode:SetWordWrap(false); row.mode:SetTextColor(unpack(MUTED_INK))
         row.time:SetText(step.seconds and engine.Journey:FormatTime(step.seconds) or "")
@@ -317,8 +299,8 @@ function D:Update(overlay,animate)
     end
     for i=used+1,#self.rows do self.rows[i]:Hide(); self.rows[i].step=nil end
     self.content:SetHeight(math.max(y>0 and y-4 or 0,total==0 and self.empty:GetStringHeight()+20 or 1))
-    -- Short itineraries hug their contents; only long ones need scrolling.
-    local viewport=math.min(self.content:GetHeight(),math.max(48,bodyHeight))
+    local viewport=math.max(48,bodyHeight)
+    if total<=1 then viewport=math.min(self.content:GetHeight(),viewport) end
     self.height=self.bodyTop+viewport+72
     self.frame:SetSize(width,self.height)
     self.scroll:ClearAllPoints(); self.scroll:SetPoint("TOPLEFT",12,-self.bodyTop); self.scroll:SetSize(width-32,viewport)

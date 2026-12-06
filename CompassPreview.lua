@@ -16,12 +16,6 @@ local function Key(targets)
     return table.concat(parts, "\n")
 end
 
-local function Label(parent, font)
-    local text = host.Skin.Theme.FontString(parent, "OVERLAY", font)
-    text:SetJustifyH("LEFT"); text:SetJustifyV("TOP")
-    return text
-end
-
 local function Details(target)
     local parts = {}
     if target.category then parts[#parts+1] = target.category end
@@ -54,65 +48,34 @@ end
 
 function host:CreateCompassPreview()
     if self.compassPreview then return self.compassPreview end
-    -- Separate from GameTooltip and compass scaling: tooltip addons cannot
-    -- pull it onto the cursor, and enlarging the heading line keeps this compact.
-    local frame = CreateFrame("Frame", nil, UIParent)
+    local frame = CreateFrame("GameTooltip", "BazGPSCompassTooltip", UIParent, "GameTooltipTemplate")
     self.compassPreview = frame
-    frame:SetFrameStrata("DIALOG"); frame:SetClampedToScreen(true); frame:EnableMouse(false)
-    local bg = frame:CreateTexture(nil,"BACKGROUND")
-    bg:SetAllPoints(); bg:SetColorTexture(.025,.04,.055,.97)
-    local accent = frame:CreateTexture(nil,"BORDER")
-    accent:SetPoint("TOPLEFT"); accent:SetPoint("BOTTOMLEFT"); accent:SetWidth(2)
-    accent:SetColorTexture(.95,.74,.32,1)
-    frame.heading = Label(frame,"GameFontNormalSmall")
-    frame.heading:SetPoint("TOPLEFT",12,-12)
-    frame.hint = Label(frame,"GameFontHighlightSmall")
-    frame.hint:SetTextColor(.35,.95,.83)
-    frame.rows = {}
-    for i=1,MAX_ROWS do
-        local row = CreateFrame("Frame",nil,frame); row:EnableMouse(false)
-        row.name = Label(row,"GameFontHighlight"); row.name:SetPoint("TOPLEFT")
-        row.name:SetWordWrap(true)
-        row.detail = Label(row,"GameFontHighlightSmall"); row.detail:SetTextColor(.72,.77,.81)
-        row.detail:SetWordWrap(true)
-        frame.rows[i] = row
-    end
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(false)
     frame:Hide()
     return frame
 end
 
 function host:RenderCompassPreview(targets)
     local frame = self:CreateCompassPreview()
-    local width, y = math.min(300,UIParent:GetWidth()-24), 12
-    frame:SetWidth(width)
-    frame.heading:SetWidth(width-24); frame.heading:SetShown(#targets>1)
-    if #targets>1 then frame.heading:SetText(#targets.." destinations in this direction"); y=32 end
-    for i,row in ipairs(frame.rows) do
+    local compass = self.compassFrame
+    if not frame:IsOwned(compass) then frame:SetOwner(compass, "ANCHOR_NONE") end
+    frame:ClearLines()
+    local grouped = #targets > 1
+    if grouped then frame:AddLine(#targets.." destinations in this direction",1,.82,0,true) end
+    for i=1,math.min(MAX_ROWS,#targets) do
         local target = targets[i]
-        row:SetShown(target ~= nil)
-        if target then
-            row:ClearAllPoints(); row:SetPoint("TOPLEFT",frame,"TOPLEFT",12,-y)
-            row:SetWidth(width-24)
-            row.name:SetWidth(width-24); row.name:SetHeight(0); row.name:SetText(target.title or "Destination")
-            local titleHeight = math.min(30,row.name:GetStringHeight())
-            row.name:SetHeight(titleHeight)
-            row.detail:ClearAllPoints(); row.detail:SetPoint("TOPLEFT",0,-titleHeight-3)
-            row.detail:SetWidth(width-24); row.detail:SetHeight(0); row.detail:SetText(Details(target))
-            local detailHeight = math.min(26,row.detail:GetStringHeight())
-            row.detail:SetHeight(detailHeight)
-            row:SetHeight(titleHeight+detailHeight+3)
-            y=y+row:GetHeight()+12
-        end
+        frame:AddLine(target.title or "Destination",1,grouped and 1 or .82,grouped and 1 or 0,true)
+        local detail = Details(target)
+        if detail ~= "" then frame:AddLine(detail,.85,.85,.85,true) end
     end
     local hidden = math.max(0,#targets-MAX_ROWS)
     local hint = #targets>1 and "Click icon to choose" or "Click icon to route"
     if hidden>0 then hint="+"..hidden.." more · "..hint end
     if #targets==1 and targets[1].corpse then hint="Guiding to your corpse" end
-    frame.hint:ClearAllPoints(); frame.hint:SetPoint("TOPLEFT",12,-y)
-    frame.hint:SetWidth(width-24); frame.hint:SetText(hint)
-    frame:SetHeight(y+frame.hint:GetStringHeight()+12)
+    frame:AddLine(hint,.25,1,.5,true)
+    frame:Show()
 
-    local compass = self.compassFrame
     local scale = compass:GetEffectiveScale()/UIParent:GetEffectiveScale()
     local gap = math.max(12,compass.title:GetStringHeight()*scale)
     local bottom = compass.GetBottom and compass:GetBottom()
@@ -122,7 +85,6 @@ function host:RenderCompassPreview(targets)
     else
         frame:SetPoint("TOPLEFT",compass,"BOTTOMLEFT",0,-gap)
     end
-    frame:Show()
 end
 
 function host:UpdateCompassPreview(elapsed)

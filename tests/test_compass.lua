@@ -137,11 +137,7 @@ assert(east.mouse and east.mouseMotion and not east.propagateClicks and not fram
 east.scripts.OnEnter(east)
 Update()
 local function PreviewText()
-    local lines = {}
-    for _,row in ipairs(BazGPS.compassPreview.rows) do
-        if row:IsShown() then lines[#lines+1]=row.name:GetText(); lines[#lines+1]=row.detail:GetText() end
-    end
-    return table.concat(lines,'\n')
+    return table.concat(BazGPS.compassPreview.lines,'\n')
 end
 local text = PreviewText()
 assert(text:find('Quest 8',1,true) and text:find('Quest 9',1,true) and text:find('100 yd',1,true))
@@ -172,7 +168,7 @@ assert(frame.marker.icon.texture == [[Interface\Minimap\POIIcons]])
 near(frame.marker.icon.uv[1], .56640625); near(frame.marker.icon.uv[4], .03515625)
 frame.marker.scripts.OnEnter(frame.marker)
 BazGPS:UpdateCompassPreview(.3)
-assert(BazGPS.compassPreview.rows[1].name:GetText() == 'Corpse' and frame.title:GetText():find('100 yd',1,true))
+assert(BazGPS.compassPreview.lines[1] == 'Corpse' and frame.title:GetText():find('100 yd',1,true))
 corpseMap = 947; Update() -- parent-map projection after release into another zone
 assert(frame.marker.kind == 'corpse')
 dead = false; BazGPS.corpseEvents.scripts.OnEvent(nil, 'PLAYER_UNGHOST')

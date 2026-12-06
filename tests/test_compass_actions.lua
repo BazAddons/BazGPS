@@ -20,7 +20,8 @@ assert(not BazGPS.compassPreview or not BazGPS.compassPreview:IsShown())
 BazGPS:UpdateCompassPreview(.06)
 local preview=BazGPS.compassPreview
 assert(preview:IsShown() and preview.point[2]==frame and preview.point[3]=='BOTTOMLEFT' and not preview.mouse)
-assert(preview.rows[1].name:GetText()=='Hover quest')
+assert(preview.kind=='GameTooltip' and preview.template=='GameTooltipTemplate')
+assert(preview:IsOwned(frame) and preview.ownerAnchor=='ANCHOR_NONE' and preview.lines[1]=='Hover quest')
 local anchor=preview.point[2]
 frame:SetScale(2); BazGPS:UpdateCompassPreview(.3)
 assert(preview:GetScale()==1 and preview.point[2]==anchor, 'preview does not grow with compass scaling')
@@ -29,12 +30,12 @@ local groupHover=marker({})
 for i=1,64 do groupHover.tooltipTargets[i]={questID=i,title='Destination '..i,distance=i,selected=false} end
 groupHover.scripts.OnEnter(groupHover); hover.scripts.OnLeave(hover)
 BazGPS:UpdateCompassPreview(.3)
-assert(#preview.rows==3 and preview.hint:GetText():find('+61 more',1,true))
+assert(#preview.lines==8 and preview.lines[8]:find('+61 more',1,true))
 assert(preview:GetHeight()<260, 'crowded directions cannot fill the screen')
 groupHover.tooltipTargets={{questID=100,title='Changed group',selected=false}}
 BazGPS:UpdateCompassPreview(.1)
 assert(not preview:IsShown(), 'recycled markers restart the hover delay')
-BazGPS:UpdateCompassPreview(.3); assert(preview.rows[1].name:GetText()=='Changed group')
+BazGPS:UpdateCompassPreview(.3); assert(preview.lines[1]=='Changed group')
 local getBottom=frame.GetBottom; frame.GetBottom=function() return 10 end
 BazGPS:UpdateCompassPreview(.3); assert(preview.point[1]=='BOTTOMLEFT' and preview.point[3]=='TOPLEFT')
 frame.GetBottom=getBottom

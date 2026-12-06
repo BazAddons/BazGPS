@@ -56,17 +56,17 @@ function M:Project(point, mapID)
     if ok and Number(x) and Number(y) then return x, y end
 end
 
-function M:Hide()
+function M:HideTrail()
     if self.frame then self.frame:Hide() end
-    if routes.Directions then routes.Directions:Hide() end
     if self.hovered then GameTooltip:Hide(); self.hovered = nil end
-    self.marching = {}
+    self.marching = nil
     self.viewKey = nil
 end
 
 function M:Invalidate()
-    self.plan, self.viewKey = nil, nil
-    self:Hide()
+    self.plan = nil
+    self:HideTrail()
+    routes.Directions:Update(self)
 end
 
 function M:EnsureFrame()
@@ -276,16 +276,16 @@ end
 
 function M:Tick(elapsed)
     self:Attach()
+    routes.Directions:Update(self)
     if not self.map or not self.map:IsShown() or not routes.point or not gps:GetSetting("routesEnabled")
-        or gps:GetSetting("routesMap") == false then self:Hide(); return end
+        or gps:GetSetting("routesMap") == false then self:HideTrail(); return end
     if not self:EnsureFrame() then return end
     self:SyncLevels()
     local plan, model, mapID = routes.plan, routes.model, self.map:GetMapID()
-    routes.Directions:Update(self)
     if not plan or (model and model.replan) then self.frame:Hide(); return end
     if self.plan ~= plan or self.mapID ~= mapID then self:Cache(plan,mapID) end
     local v = self:View()
-    if not v then self:Hide(); return end
+    if not v then self:HideTrail(); return end
     local current = model and (model.finished and #plan.steps+1 or model.index) or 1
     local playerX,playerY
     local playerMap = C_Map.GetBestMapForUnit("player")
@@ -309,8 +309,8 @@ function M:Attach()
     local map, sc = WorldMapFrame, WorldMapFrame.ScrollContainer
     if not sc or not sc.Child or not map.GetPinFrameLevelsManager or not sc.GetCanvasScale then return end
     self.map, self.sc = map, sc
-    map:HookScript("OnShow", function() M.viewKey=nil end)
-    map:HookScript("OnHide", function() M:Hide(); M.viewKey=nil end)
+    map:HookScript("OnShow", function() routes.Directions:Update(M) end)
+    map:HookScript("OnHide", function() M:HideTrail(); routes.Directions:Hide() end)
     if map.OnMapChanged then hooksecurefunc(map,"OnMapChanged",function() M:Invalidate() end) end
 end
 
@@ -328,7 +328,7 @@ function host:InitializeRouteMap()
         local dt=elapsed; elapsed=0
         local ok,err=pcall(M.Tick,M,dt)
         M.error = not ok and tostring(err) or nil
-        if not ok then M:Hide() end
+        if not ok then M:HideTrail() end
     end)
     M:Attach()
 end
