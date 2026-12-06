@@ -89,6 +89,15 @@ function routes:Request(point)
         elseif plan.unaffordable then
             self:Fail("Direct guidance: this route's flight fares exceed your money.")
         else
+            -- Resolve road geometry in the planning coroutine, not on map open.
+            local began = debugprofilestop and debugprofilestop()
+            for _, step in ipairs(plan.steps) do
+                engine.MapRoute:DrawnPath(step)
+                if began and debugprofilestop()-began >= 4 then
+                    coroutine.yield()
+                    began = debugprofilestop()
+                end
+            end
             self.entry, self.plan, self.reason = entry, plan, nil
             engine.Navigation:Start(entry, plan)
             self.model = engine.Navigation:Update(engine.Navigation:Sample())

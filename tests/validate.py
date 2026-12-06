@@ -1,5 +1,6 @@
 """Validate extracted Lua 5.1 and exercise the real standalone navigation."""
 import json
+import hashlib
 import re
 import zipfile
 import xml.etree.ElementTree as ET
@@ -17,6 +18,11 @@ entries = [line for line in toc.splitlines() if line and not line.startswith("#"
 assert "RequiredDeps:" not in toc
 assert "## SavedVariables: BazGPSDB" in toc
 assert "16001" in toc and "120105" in toc
+route_manifest = json.loads((ROOT / "Routes/Vendor/UPSTREAM.json").read_text(encoding="utf-8"))
+for name, record in route_manifest["media"].items():
+    asset = (ROOT / "Routes/Media" / name).read_bytes()
+    assert hashlib.sha256(asset).hexdigest() == record["sha256"], name
+    assert asset[16] == 32, f"{name} must retain its alpha channel"
 compiler = LuaRuntime().eval("function(code,name) local f,e=loadstring(code,name); return f~=nil,e end")
 for file in dest.rglob("*.lua"):
     ok, error = compiler(file.read_text(encoding="utf-8"), str(file))
@@ -583,10 +589,16 @@ rt.execute((ROOT / "tests/test_routes.lua").read_text(encoding="utf-8"))
 print("PASS: Forever route controller, cooldown/preferences, pin preservation, cancellation, shared UI and fallback")
 
 rt = LuaRuntime(unpack_returned_tuples=True)
+rt.execute(fixture)
+rt.execute((ROOT / "tests/test_route_map.lua").read_text(encoding="utf-8"))
+print("PASS: map route geometry, layers, clipping, zoom, progress, animations, click-through markers, lifecycle and pooling")
+
+rt = LuaRuntime(unpack_returned_tuples=True)
 rt.globals().clientVersion = "12.1.5"
 rt.execute(fixture)
 rt.execute('''
     assert(BazGPS.Routes == nil and BazGPSDB.routeData == nil)
+    assert(BazGPS.InitializeRouteMap == nil and BazGPSDB.routesMap == nil)
     assert(BazGPS:GetModule('GPS').config.commands.route == nil)
     SettingsTestInstallAPI(); BazGPS:ShowOptions()
     local panel = BazGPS:GetSettingsCanvas('BazGPS')

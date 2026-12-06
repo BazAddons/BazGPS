@@ -143,6 +143,7 @@ function host:Initialize()
     self:InitializeFonts()
     self:InitializeMinimapVisibility()
     self:InitializeWorldMap()
+    if self.InitializeRouteMap then self:InitializeRouteMap() end
     self.launcher:Initialize()
     self:RegisterBlizzardSettings()
     for _, callback in ipairs(loginCallbacks) do callback() end

@@ -1,0 +1,164 @@
+-- Exercise the actual overlay and vendored route geometry against native-shaped UI primitives.
+local routes, gps = BazGPS.Routes, BazGPS:GetModule('GPS')
+local M, engine = routes.MapOverlay, routes.engine
+local Frame = getmetatable(CreateFrame()).__index
+local combat, scale, cx, cy, playerX, playerY = false, .8, .5, .5, .2, .3
+InCombatLockdown = function() return combat end
+GameTooltip={SetOwner=function() end,SetText=function(self,text) self.text=text end,
+    AddLine=function() end,Show=function(self) self.shown=true end,Hide=function(self) self.shown=false end}
+function Frame:SetFrameLevel(n) assert(not combat); self.frameLevel=n end
+function Frame:GetFrameLevel() return self.frameLevel or 1 end
+function Frame:SetVertexColor(...) self.color={...} end
+function Frame:SetColorTexture(...) self.color={...} end
+function Frame:SetMouseMotionEnabled(value) self.mouseMotion=value end
+function Frame:SetMouseClickEnabled(value) self.mouseClicks=value end
+function Frame:CreateLine(_,layer)
+    assert(not combat, 'no allocation during combat')
+    local line=self:CreateTexture(); line.layer=layer
+    function line:SetStartPoint(...) self.start={...} end
+    function line:SetEndPoint(...) self.finish={...} end
+    function line:SetThickness(n) self.thickness=n end
+    return line
+end
+local script=Frame.SetScript
+function Frame:SetScript(key,fn)
+    script(self,key,fn)
+    if key=='OnEnter' or key=='OnLeave' then self.mouseMotion=true; self.mouseClicks=true end
+end
+local map=CreateFrame('Frame',nil,UIParent)
+local sc=CreateFrame('Frame',nil,map)
+map.ScrollContainer=sc; sc.Child=CreateFrame('Frame',nil,sc)
+sc:SetSize(800,533.333333); sc.Child:SetSize(1000,666.666666)
+function sc:GetCanvasScale() return scale end
+function sc:GetCurrentScrollX() return cx end
+function sc:GetCurrentScrollY() return cy end
+map.id=1
+function map:GetMapID() return self.id end
+function map:OnMapChanged() end
+function map:GetGlobalAlpha() return .9 end
+local levels={values={PIN_FRAME_LEVEL_MAP_EXPLORATION=2001,PIN_FRAME_LEVEL_ACTIVE_QUEST=2002},ranges={}}
+function levels:InsertFrameLevelAbove(key,relative,range)
+    assert(not self.values[key] and not combat)
+    local target=self.values[relative]+(self.ranges[relative] or 1)
+    for name,n in pairs(self.values) do if n>=target then self.values[name]=n+range end end
+    self.values[key],self.ranges[key]=target,range
+    return true
+end
+function levels:GetValidFrameLevel(key,index) return assert(self.values[key])+(index or 1)-1 end
+function map:GetPinFrameLevelsManager() return levels end
+local quest=CreateFrame('Frame',nil,sc.Child)
+function quest:ApplyFrameLevel() self:SetFrameLevel(levels:GetValidFrameLevel('PIN_FRAME_LEVEL_ACTIVE_QUEST')) end
+function map:ExecuteOnAllPins(fn) fn(quest) end
+WorldMapFrame=map
+local projections, expands=0,0
+C_Map.GetMapInfo=function(id) return {name='Map '..id,mapType=id==100 and 1 or 3} end
+C_Map.GetWorldPosFromMapPos=function(id,pos) return id==2 and 1 or 0,pos end
+C_Map.GetMapPosFromWorldPos=function(continent,pos,id)
+    projections=projections+1
+    if id==999 then return 123,pos end -- an API result for a different map is unusable
+    if id==100 then local x,y=pos:GetXY(); return id,CreateVector2D(x*.4+continent*.5,y*.8+.1) end
+    if (id==1 and continent==0) or (id==2 and continent==1) then return id,pos end
+end
+C_Map.GetBestMapForUnit=function() return 1 end
+C_Map.GetPlayerMapPosition=function() return CreateVector2D(playerX,playerY) end
+engine.Navigation.YardsPerUnit=function() return 1000,1000 end
+engine.RoadNet.Expand=function(_,path) expands=expands+1; return path end
+local function P(x,y,id) return {mapID=id or 1,x=x,y=y} end
+local plan={cost=600,steps={
+    {method='walk',text='Walk to the flight master',seconds=90,path={P(.10,.30),P(.25,.30),P(.25,.6),P(.60,.60)}},
+    {method='taxi',text='Fly to the harbor',seconds=120,path={P(.60,.60),P(.80,.25)}},
+    {method='ship',text='Board the boat to Kalimdor',seconds=180,path={P(.80,.25),P(.30,.40,2)}},
+    {method='portal',text='Use the portal to Elwynn Forest',seconds=20,path={P(.30,.40,2),P(.90,.80)}},
+    {method='walk',text='Walk to the destination',seconds=80,path={P(.90,.80),P(.85,.85)}},
+}}
+routes.point={map=1,x=.85,y=.85,title='Lakeshire'}
+routes.plan=plan
+routes.model={index=1,total=5,step=plan.steps[1],remaining=600}
+BazGPSDB.routesEnabled=true
+assert(BazGPSDB.routesMap and BazGPSDB.routesMapAnimate and M.events)
+combat=true; M:Tick(.05); assert(not M.frame, 'late creation waits out combat')
+combat=false; M:Tick(.05)
+assert(M.frame:IsShown() and M.card:IsShown() and M.frame.alpha==.9)
+assert(M.usedLines>0 and M.usedBadges>0 and #M.pieces==3, 'walking and flights, but no cross-continent chord or portal line')
+assert(M.card.title:GetText()=='Lakeshire' and M.card.eta:GetText()=='~10m 00s')
+assert(M.top:GetFrameLevel()<quest:GetFrameLevel(), 'route markers stay below interactive quest pins')
+for i=1,M.usedBadges do assert(M.badges[i].mouseMotion and not M.badges[i].mouseClicks) end
+local originalPieces=M.pieces
+local lineCount,badgeCount,expanded=#M.lines,#M.badges,expands
+local before=M.marching[1][1].uv[1]
+M:Tick(.1)
+assert(M.marching[1][1].uv[1]~=before, 'current leg animates toward the next stop')
+assert(expands==expanded and M.pieces==originalPieces, 'animation does not rerun road planning or projection')
+local faded=false
+for i=1,M.usedLines do if M.lines[i][2].color[4]==.22 then faded=true end end
+assert(faded, 'walking already behind the player is faded')
+
+-- Freeze the actual drawing commands for a standalone visual QA render.
+RouteOverlayPreview={lines={},markers={},title=M.card.title.text,detail=M.card.detail.text,eta=M.card.eta.text}
+for i=1,M.usedLines do for _,line in ipairs(M.lines[i]) do
+    table.insert(RouteOverlayPreview.lines,{texture=line.texture,start=line.start,finish=line.finish,uv=line.uv,color=line.color,thickness=line.thickness})
+end end
+for i=1,M.usedBadges do local b=M.badges[i]
+    table.insert(RouteOverlayPreview.markers,{x=b.marker.x,y=b.marker.y,size=b.width,texture=b.fill.texture,color=b.fill.color,alpha=b.alpha})
+end
+
+local fogFrame=CreateFrame('Frame',nil,sc.Child)
+-- Terrain created after routes shifts their reserved levels; a normal tick repairs them.
+levels:InsertFrameLevelAbove('PIN_FRAME_LEVEL_BAZGPS_TERRAIN','PIN_FRAME_LEVEL_MAP_EXPLORATION',1)
+M:Tick(.05)
+assert(M.frame:GetFrameLevel()>levels:GetValidFrameLevel('PIN_FRAME_LEVEL_BAZGPS_TERRAIN'))
+local function Near(a,b) assert(math.abs(a-b)<.00001,tostring(a)..' ~= '..tostring(b)) end
+scale=2; M:Tick(.05)
+Near(M.lines[1][2].thickness*scale,8)
+local view=M:View()
+for i=1,M.usedLines do
+    for _,p in ipairs({M.lines[i][2].start,M.lines[i][2].finish}) do
+        assert(p[3]>=view.l*view.w-.001 and p[3]<=view.r*view.w+.001)
+        assert(-p[4]>=view.t*view.h-.001 and -p[4]<=view.b*view.h+.001)
+    end
+end
+local lo,hi=M.Clip(-1,.5,2,.5,{l=0,r=1,t=0,b=1}); Near(lo,1/3); Near(hi,2/3)
+assert(M.Clip(-1,-1,-.5,-.5,{l=0,r=1,t=0,b=1})==nil)
+assert(M:Project(P(.3,.4),999)==nil, 'wrong projected map IDs do not create connections')
+assert(M:Project(P(0/0,.4),1)==nil, 'invalid positions are rejected')
+assert(M:Project({world={continent=0,x=.3,y=.4}},1)==.3, 'road world coordinates are supported')
+scale=.8; cx=.5; cy=.5
+routes.model={index=2,total=5,step=plan.steps[2],remaining=400}; M:Tick(.05)
+local flightColor=M.marching[1][1].texture
+assert(flightColor:find('LineDash',1,true), 'the active flight now animates')
+local badge=M.badges[1]; badge.scripts.OnEnter()
+playerX=playerX+.001; M:Tick(.05)
+assert(M.hovered==badge and GameTooltip.shown, 'movement preserves a stationary hover tooltip')
+assert(M.hovered==badge); map:Hide(); assert(not M.frame:IsShown() and not M.card:IsShown() and not M.hovered)
+map:Show(); M:Tick(.05); assert(M.frame:IsShown())
+local settings={}; for _,e in ipairs(BazGPS.settingsSpec.entries) do settings[e.key]=e end
+settings.routesMapAnimate.set(nil,false); M:Tick(.05)
+assert(#M.marching==0 and routes.plan==plan, 'reduced motion is visual only')
+local phase=M.phase; M:Tick(.3); assert(M.phase==phase)
+settings.routesMap.set(nil,false); assert(not M.frame:IsShown())
+M:Tick(.05); assert(not M.card:IsShown() and routes.plan==plan)
+settings.routesMap.set(nil,true); M:Tick(.05); assert(M.frame:IsShown())
+map.id=2; map:OnMapChanged(); assert(not M.frame:IsShown())
+M:Tick(.05)
+assert(M.mapID==2 and M.usedLines==0 and M.usedBadges>0, 'other continent shows local transport/portal stops')
+map.id=100; map:OnMapChanged(); M:Tick(.05)
+assert(M.usedLines>3, 'world map projects both continents and their boat connection')
+map.id=1; map:OnMapChanged(); M:Tick(.05)
+for i=1,30 do M:Tick(.05) end
+assert(#M.lines<20 and #M.badges<15, 'reopening and changing maps reuse bounded pools')
+combat=true; scale=1.5; M:Tick(.05); combat=false; M:Tick(.05)
+routes.model={finished=true}; M:Tick(.05)
+assert(M.card.detail.text=='Arrived at your destination' and not M.beacon:IsShown())
+-- A long route gets a bounded pool and reserves its budget for the current leg.
+local many={}
+for i=1,1400 do many[i]=P(i%2==0 and .1 or .9,.2+i*.0001) end
+routes.plan={steps={{method='walk',path=many,seconds=2000},plan.steps[2]}}
+routes.model={index=2,total=2,step=plan.steps[2],remaining=120}
+BazGPSDB.routesMapAnimate=true; scale=.8; M:Tick(.05)
+assert(M.usedLines==1200 and #M.lines==1200, 'long routes are capped')
+assert(M.marching[1][1].texture:find('LineDash',1,true), 'the current leg keeps priority over completed trails')
+routes:Stop(); assert(not M.frame:IsShown() and not M.card:IsShown(), 'clearing navigation immediately clears the overlay')
+routes.point={map=1,x=.4,y=.5,title='New destination'}; routes.reason='Planning route...'
+M:Tick(.05); assert(not M.frame:IsShown() and M.card:IsShown(), 'planning never displays stale route geometry')
+routes:Fail('No route'); assert(not M.frame:IsShown())
+routes.point=nil; M:Tick(.05); assert(not M.card:IsShown())

@@ -1,5 +1,7 @@
 # 012-preview
 
+- Added Forever world-map routes: road-following walking trails, distinct flight/transport connections, portal departure/arrival markers, hover directions and a compact destination/ETA card.
+- Animate the current leg and next-stop beacon, fade completed travel, and keep route strokes readable at any zoom. Map overlay and animation have separate Routes toggles.
 - Keep terrain above explored and revealed map artwork when layer registration or layout changes, preventing opaque parchment patches at close zoom.
 - Fixed fog-of-war removal querying uninitialized zoom levels when first opening or resizing the world map.
 - Reduced the compass gravestone icon slightly to balance it with quest markers.

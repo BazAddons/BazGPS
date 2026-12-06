@@ -49,6 +49,14 @@ to create a destination. The arrow and compass show the next instruction while
 the final destination stays saved. `/gps route` shows the itinerary and estimated
 time; `/gps reroute` recalculates from your current position.
 
+The world map shows teal walking trails, gold flight connections, blue transport
+links and violet portal departure/arrival markers. The current leg animates,
+completed travel fades, and hover markers explain each stop. A compact map card
+shows the destination, next instruction and estimated time. Line and marker
+sizes remain readable through normal and smooth terrain zoom. **Show route on
+the world map** and **Animate the active route** are separate Routes switches.
+Flight and transport lines show connections, not their exact physical paths.
+
 Choose whether to use known flights, boats/zeppelins/trams, world portals,
 learned teleport spells, and hearthstones. Visit flight masters to teach BazGPS
 your character's available flights. Bind at an inn to record the exact hearth

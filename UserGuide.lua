@@ -9,6 +9,7 @@ local guide = {
                 "Open /gps settings. The Arrow and Compass tabs control each display independently.",
                 "Hold Shift to drag the arrow. For the compass, turn off Lock compass in its tab and drag with the left mouse button. Positions are saved across reloads.",
                 BazGPS.Routes and "On Forever, enable Plan travel routes in Routes to follow roads and transport connections. Turn it off for direct guidance." or "BazGPS points directly toward your destination on Retail.",
+                BazGPS.Routes and "Routes draws teal walking trails, gold flight connections, blue transport links and violet portal markers on the world map. The active leg animates and completed sections fade. Hover stops for directions; use Show route on the world map and Animate the active route in Routes to adjust the overlay." or "Saved destinations appear on the world map when Map pins is enabled.",
             } },
         } },
         { title = "Arrow", blocks = {

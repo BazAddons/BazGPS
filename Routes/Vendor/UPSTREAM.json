@@ -162,6 +162,76 @@
     "Navigation.lua": {
       "upstream_sha256": "62aa6e682aaff8546deeb0c7264b071a121b5a08dc46b8ec7f23b563055ec76f",
       "adapted_sha256": "f258429fc47037a3ee1c33c3eb715e5d74032cb1943add3ffe8df70e8e00ee48"
+    },
+    "MapRoute.lua": {
+      "upstream_sha256": "dc1efbb3cbf2e98c8f243d4c6f8f2631a680fa7e9b2e3881a937faab5654cdc9",
+      "adapted_sha256": "c88a8b9a2e146d33a191398192f525d542c4a0af840a1518ed3e6d05e3c12689"
+    }
+  },
+  "media": {
+    "LineDot.tga": {
+      "source": "Media/LineDot.tga",
+      "sha256": "bfb74024af82efc18d713a78ba30e4bbd4d4e18dd56347b098ace1f96fdd1488"
+    },
+    "LineDotEdge.tga": {
+      "source": "Media/LineDotEdge.tga",
+      "sha256": "d5298f6d04b8a11b4621f31703174b69a2b5f55c1cafc845aec7a80a442e9b25"
+    },
+    "LineDash.tga": {
+      "source": "Media/LineDash.tga",
+      "sha256": "c9a583e600e5402863c07df6409ed2dbb60809e4f80d4ed446c521f893bf62d1"
+    },
+    "LineDashEdge.tga": {
+      "source": "Media/LineDashEdge.tga",
+      "sha256": "b60c3c75a59dc63e8bcbef8e2c0019491ab2d4ff3802f6847130d3c2971e20ae"
+    },
+    "LineSolid.tga": {
+      "source": "Media/LineSolid.tga",
+      "sha256": "9561f5f7d00f825fb5a0269bbe5762ebd383f856ebcee3efe7c4c8acc41137f1"
+    },
+    "LineSolidEdge.tga": {
+      "source": "Media/LineSolidEdge.tga",
+      "sha256": "0bc9e2c23776c892852bfda533624677b040d4e6fa80371ab922e60c57c3b0ed"
+    },
+    "Step.tga": {
+      "source": "Media/Step.tga",
+      "sha256": "5545013f6b0af324ab9e5730054b88fafcbfa11226f7e720df72f74585257431"
+    },
+    "StepEdge.tga": {
+      "source": "Media/StepEdge.tga",
+      "sha256": "86b148141a12c63549d84891d6bb6854699f8583dfc2f62ad71f17491d64b4c7"
+    },
+    "Ring.tga": {
+      "source": "Media/Ring.tga",
+      "sha256": "0e510d2b766876001c68df441b5be01eb757e8683bb0cfc1ab8fd77797935cd7"
+    },
+    "RingEdge.tga": {
+      "source": "Media/RingEdge.tga",
+      "sha256": "df435261f3bb9b179946627224e3d855dacea940555d7e447782a2a08c539aad"
+    },
+    "Dest.tga": {
+      "source": "Media/Dest.tga",
+      "sha256": "c1f826a81897bbe323341d1e3bba7f75ccc0cb5057b2aa2ee135362fc76d7b63"
+    },
+    "DestEdge.tga": {
+      "source": "Media/DestEdge.tga",
+      "sha256": "a37231bac25a579c0c3f2eac68f8daca4daf7536e8e70998209e9331c3517ad6"
+    },
+    "PortIn.tga": {
+      "source": "Media/PortIn.tga",
+      "sha256": "547ca95f77fcebddf69557391b2f10e22633384859e974688024007ee3987927"
+    },
+    "PortInEdge.tga": {
+      "source": "Media/PortInEdge.tga",
+      "sha256": "0f31e21654f7c47c2e41d777bb5649b0dc4b497a0ebddd9c7006c5a6e9d73468"
+    },
+    "PortOut.tga": {
+      "source": "Media/PortOut.tga",
+      "sha256": "313fc6962d3c75b794868c5a0f616a4e40027fd42de4fd75a0a15c96a01c8d42"
+    },
+    "PortOutEdge.tga": {
+      "source": "Media/PortOutEdge.tga",
+      "sha256": "43568637af6aaa7657a810519a504560e9b1134e177e7ad9182ae339c491d14c"
     }
   }
 }

@@ -9,6 +9,10 @@ local function Setting(key, label, order, kind, extra)
     entry.get = function() return gps:GetSetting(key) end
     entry.set = function(_, value)
         gps:SetSetting(key, value)
+        if key == "routesMap" or key == "routesMapAnimate" then
+            routes.MapOverlay:Invalidate()
+            return
+        end
         if key == "routesRoads" then routes.engine.RoadNet:Reset() end
         routes:Invalidate()
         gps:RefreshNavigation()
@@ -30,6 +34,10 @@ Setting("routesRoads", "Walking preference", 7, "select", {
     desc = "Adjusts the walking directions. The transport comparison uses the database's balanced walking estimates." })
 Setting("routesLoadingTime", "Estimated loading time (seconds)", 8, "slider", {
     min = 0, max = 60, step = 1, desc = "Added for each loading screen when comparing travel options." })
+Setting("routesMap", "Show route on the world map", 9, "toggle", {
+    desc = "Draw walking trails, travel connections and portal stops. Hover a stop for directions. Completed sections fade as you travel." })
+Setting("routesMapAnimate", "Animate the active route", 9.5, "toggle", {
+    desc = "Moving dots and dashes show your next leg; a gentle beacon highlights its destination. Turn off for a still route." })
 local entries = host.settingsSpec.entries
 entries[#entries + 1] = { key = "routeSearch", label = "Find a place", section = "routes", order = 10, type = "input",
     desc = "Enter at least two letters of a town, inn or other named place. Shows up to 40 matches; refine your search for more.",

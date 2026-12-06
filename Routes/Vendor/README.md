@@ -8,8 +8,9 @@ Copyright (c) 2026 tr0tsky. Distributed under the MIT License, reproduced in
 [LICENSE](LICENSE). BazGPS's own files retain their existing GPL-2.0-or-later
 license. The MIT copyright and permission notice remain with these components.
 
-Included: the routing engine, Forever travel/geometry data, and English fallback
-strings. Excluded: Mapzeroth's interface, initialization, sharing and chat code,
+Included: the routing engine, Forever travel/geometry data, route projection,
+English fallback strings, and tintable route textures in ../Media.
+Excluded: Mapzeroth's interface, initialization, sharing and chat code,
 Retail data, and external integrations. No Zygor files or data are included.
 
 Adaptations are made by `tools/vendor_routes.py`:

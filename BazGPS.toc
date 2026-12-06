@@ -72,7 +72,9 @@ Routes/Vendor/Pathfinder.lua
 Routes/Vendor/Location.lua
 Routes/Vendor/Journey.lua
 Routes/Vendor/Navigation.lua
+Routes/Vendor/MapRoute.lua
 Routes/Controller.lua
+Routes/MapOverlay.lua
 Routes/Settings.lua
 Options.lua
 UserGuide.lua
