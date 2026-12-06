@@ -46,12 +46,25 @@ local function AssignTooltip(marker, targets)
     if marker.count then marker.count:SetText(count > 1 and tostring(count) or "") end
 end
 
+local function MatchesQuestFilter(id, filter)
+    if filter == "all" then return true end
+    if not C_QuestLog then return false end
+    local query = C_QuestLog.IsComplete
+    if filter == "watched" then query = C_QuestLog.GetQuestWatchType or C_QuestLog.IsQuestWatched end
+    if not query then return false end
+    local ok, value = pcall(query, id)
+    if not ok or (issecretvalue and issecretvalue(value)) then return false end
+    -- QuestWatchType.Automatic is zero and still represents a watched quest.
+    return value == true or (filter == "watched" and type(value) == "number")
+end
+
 function host:RefreshCompassQuests()
     local points, seen = {}, {}
+    local filter = addon:GetSetting("compassQuestFilter")
     local ok, ids = pcall(addon.GetCompassQuestIDs)
     for _, id in ipairs(ok and ids or {}) do
         id = addon:ReadableNumber(id)
-        if id and not seen[id] then
+        if id and not seen[id] and MatchesQuestFilter(id, filter) then
             seen[id] = true
             local located, map, x, y = pcall(addon.ResolveQuestWaypoint, addon, id)
             map, x, y = addon:ReadableNumber(map), addon:ReadableNumber(x), addon:ReadableNumber(y)
@@ -95,7 +108,12 @@ function host:LayoutCompassQuests(frame, facing, elapsed, active, activeDelta)
     local primaryX = activeDelta and X(activeDelta)
     local entries = {}
     local targets = {}
-    if showQuests then for _, point in ipairs(self.compassQuestPoints or {}) do targets[#targets + 1] = point end end
+    if showQuests then
+        local range = self:GetCompassRange()
+        for _, point in ipairs(self.compassQuestPoints or {}) do
+            if point.distance and point.distance <= range then targets[#targets + 1] = point end
+        end
+    end
     for _, point in ipairs(self:GetCompassPlaces(elapsed)) do targets[#targets + 1] = point end
     for _, point in ipairs(targets) do
         if point.bearing and (not point.questID or not active or point.questID ~= active.questID) then
@@ -139,19 +157,9 @@ end
 function host:InitializeCompassQuests()
     local events = CreateFrame("Frame")
     self.compassQuestEvents = events
-    for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+    for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
         events:RegisterEvent(event)
     end
     events:SetScript("OnEvent", function() host.compassQuestDirty = true end)
     self.compassQuestDirty = true
 end
-
-addon.config.defaults.compassShowQuests = true
-table.insert(host.settingsSpec.entries, { key = "compassShowQuests", label = "Show other quests", section = "compass", order = 7,
-    type = "toggle", desc = "Show located quests from your whole quest log. Click a marker to route there; numbered groups open a destination picker.",
-    get = function() return addon:GetSetting("compassShowQuests") end,
-    set = function(_, value)
-        addon:SetSetting("compassShowQuests", value)
-        host.compassQuestDirty = true
-        host:UpdateCompass(0)
-    end })

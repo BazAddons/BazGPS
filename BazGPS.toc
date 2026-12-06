@@ -22,11 +22,14 @@ Navigation/QuestLog.lua
 MapPins.lua
 MapPins.xml
 CompassIcons.lua
+CompassTracking.lua
 Compass.lua
 CompassPreview.lua
 CompassQuests.lua
 CompassActions.lua
 Data/ForeverDungeons.lua
+Data/ForeverServices.lua
+CompassServices.lua
 CompassPlaces.lua
 CompassCorpse.lua
 Fonts.lua

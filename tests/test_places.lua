@@ -76,6 +76,7 @@ end
 assert(native and native.atlas=='Dungeon')
 assert((forever~=nil)==(clientVersion=='1.60.1'))
 Set('compassServices',true); Update('DYNAMIC_GOSSIP_POI_UPDATED')
+Set('compassService_auction',true)
 local saved=addon:WaypointStore().services
 assert(#saved==1 and saved[1].title=='Bank' and saved[1].map==37)
 local bank,auction
@@ -97,6 +98,7 @@ assert(retained and #saved==1) -- directions persist after guard flag disappears
 saved[2]={id=43,map=99,x=.5,y=.5,title='Other continent'}
 Update('ZONE_CHANGED'); for _,point in ipairs(BazGPS.compassPlaceVisible) do assert(point.title~='Other continent') end
 Set('compassFlights',false); Set('compassDungeons',false); Set('compassServices',false)
+Set('compassService_auction',false)
 for _,item in ipairs(frame.questMarkers) do assert(not item:IsShown()) end
 assert(addon:GetActiveWaypoint()==target)
 -- Bounded nearest-place selection with dense map data and unavailable APIs.

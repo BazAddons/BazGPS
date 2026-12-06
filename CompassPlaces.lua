@@ -4,7 +4,9 @@ local host = BazGPS
 local addon = host:GetModule("GPS")
 local dungeons = private.CompassDungeons or {}
 private.CompassDungeons = nil
-local labels = { flight = "Flight master", dungeon = "Dungeon entrance", service = "Town service" }
+local serviceTypes = private.CompassServiceTypes
+local labels = { flight = "Flight master", dungeon = "Dungeon entrance", service = "Guard directions", waypoint = "Saved waypoint" }
+for kind, info in pairs(serviceTypes) do labels[kind] = info.label end
 
 local function SafeCall(fn, ...)
     if type(fn) ~= "function" then return end
@@ -41,15 +43,31 @@ local function PlayerMaps()
 end
 
 function host:RefreshCompassPlaces()
-    local points, seen, nativeDungeons = {}, {}, {}
+    local points, seen, nativeDungeons, nativeServices = {}, {}, {}, {}
+    local flights, entrances = addon:GetSetting("compassFlights"), addon:GetSetting("compassDungeons")
+    local guards, pins = addon:GetSetting("compassServices"), addon:GetSetting("compassSavedPins")
+    local enabled = {}
+    for kind, info in pairs(serviceTypes) do
+        if addon:GetSetting(info.key) then enabled[kind] = true end
+    end
+    if not (flights or entrances or guards or pins or next(enabled)) then
+        self.compassPlacePoints, self.compassPlaceVisible, self.compassPlaceDirty = points, points, nil
+        return
+    end
     local maps = PlayerMaps()
-    local function Add(map, info, kind, id)
+    local function Add(map, info, kind, id, fromDirectory)
         if type(info) ~= "table" then return end
         local x, y = XY(info.position)
         local title = Text(info.name)
         if not x or not y or x < 0 or x > 1 or y < 0 or y > 1 or not title then return end
         local instance, north, west = World(map, x, y)
         if not instance then return end
+        if fromDirectory then
+            for _, poi in ipairs(nativeServices[kind] or {}) do
+                if poi.instance == instance and (kind == "mailbox" or poi.title == title)
+                    and (poi.north - north)^2 + (poi.west - west)^2 < 20^2 then return end
+            end
+        end
         local key = kind .. ":" .. tostring(id or (map .. ":" .. title))
         if seen[key] then return end
         seen[key] = true
@@ -60,11 +78,11 @@ function host:RefreshCompassPlaces()
         if kind == "dungeon" then nativeDungeons[#nativeDungeons + 1] = point end
         return point
     end
-    local flights, entrances, services = addon:GetSetting("compassFlights"), addon:GetSetting("compassDungeons"), addon:GetSetting("compassServices")
+    local unlearnedOnly = addon:GetSetting("compassFlightFilter") == "unlearned"
     local faction = SafeCall(UnitFactionGroup, "player")
     local factions = Enum and Enum.FlightPathFaction or {}
-    local saved = services and addon:WaypointStore()
-    if saved then saved.services = type(saved.services) == "table" and saved.services or {} end
+    local saved = (guards or pins) and addon:WaypointStore()
+    if guards and type(saved.services) ~= "table" then saved.services = {} end
     local guardSeen = {}
     for _, map in ipairs(maps) do
         if flights and C_TaxiMap then
@@ -73,9 +91,16 @@ function host:RefreshCompassPlaces()
                 local allowed = not side or not ((factions.Horde and side == factions.Horde and faction ~= "Horde")
                     or (factions.Alliance and side == factions.Alliance and faction ~= "Alliance"))
                 if allowed then
-                    local point = Add(map, info, "flight", addon:ReadableNumber(info.nodeID))
-                    if point and not (issecretvalue and issecretvalue(info.isUndiscovered)) and info.isUndiscovered then
-                        point.note = "Not learned"
+                    local id = addon:ReadableNumber(info.nodeID)
+                    local undiscovered = info.isUndiscovered
+                    if issecretvalue and issecretvalue(undiscovered) then undiscovered = nil end
+                    if undiscovered == nil and host.Routes and id then
+                        local learned = host.Routes.engine.FlightKnowledge:IsFound("TAXI_" .. id)
+                        if learned ~= nil then undiscovered = not learned end
+                    end
+                    if not unlearnedOnly or undiscovered == true then
+                        local point = Add(map, info, "flight", id)
+                        if point and undiscovered then point.note = "Not learned" end
                     end
                 end
             end
@@ -85,20 +110,22 @@ function host:RefreshCompassPlaces()
                 Add(map, info, "dungeon", addon:ReadableNumber(info.areaPoiID))
             end
         end
-        if services then
-            if C_AreaPoiInfo then
-                for _, id in ipairs(SafeCall(C_AreaPoiInfo.GetAreaPOIForMap, map) or {}) do
-                    id = addon:ReadableNumber(id)
-                    local info = id and SafeCall(C_AreaPoiInfo.GetAreaPOIInfo, map, id)
-                    local atlas = info and Text(info.atlasName)
-                    if atlas then
-                        local lower = atlas:lower()
-                        for _, token in ipairs({ "bank", "auction", "innkeeper", "repair", "vendor", "stable", "trainer", "mailbox" }) do
-                            if lower:find(token, 1, true) then Add(map, info, "service", "poi:" .. id); break end
-                        end
+        if next(enabled) and C_AreaPoiInfo then
+            for _, id in ipairs(SafeCall(C_AreaPoiInfo.GetAreaPOIForMap, map) or {}) do
+                id = addon:ReadableNumber(id)
+                local info = id and SafeCall(C_AreaPoiInfo.GetAreaPOIInfo, map, id)
+                local atlas = info and Text(info.atlasName)
+                local kind = atlas and self:CompassServiceKind(atlas)
+                if enabled[kind] then
+                    local point = Add(map, info, kind, "poi:" .. id)
+                    if point then
+                        nativeServices[kind] = nativeServices[kind] or {}
+                        table.insert(nativeServices[kind], point)
                     end
                 end
             end
+        end
+        if guards then
             -- Guard directions use the exact native position and POI icon.
             -- Remember them per character; never open gossip or choose options.
             local id = C_GossipInfo and addon:ReadableNumber(SafeCall(C_GossipInfo.GetPoiForUiMapID, map))
@@ -116,17 +143,26 @@ function host:RefreshCompassPlaces()
                     end
                     found.id, found.map, found.x, found.y, found.title = id, map, x, y, point.title
                     found.textureIndex = point.textureIndex
-                    point.note = "Guard directions"
                 end
             end
         end
     end
-    if saved then
+    if next(enabled) then self:CollectCompassServices(maps, enabled, faction, Add) end
+    if pins then
+        for _, entry in ipairs(saved.points) do
+            if entry.id ~= saved.active and addon:ReadableNumber(entry.map)
+                and addon:ReadableNumber(entry.x) and addon:ReadableNumber(entry.y) then
+                local point = Add(entry.map, { name = entry.title, position = CreateVector2D(entry.x, entry.y) }, "waypoint", entry.id)
+                if point then point.savedID = entry.id end
+            end
+        end
+    end
+    if guards then
         for _, entry in ipairs(saved.services) do
             local map, x, y = addon:ReadableNumber(entry.map), addon:ReadableNumber(entry.x), addon:ReadableNumber(entry.y)
             if map and x and y then
-                Add(map, { name = Text(entry.title), position = CreateVector2D(x, y), textureIndex = entry.textureIndex,
-                    note = "Guard directions" }, "service", "guard:" .. tostring(entry.id))
+                Add(map, { name = Text(entry.title), position = CreateVector2D(x, y), textureIndex = entry.textureIndex },
+                    "service", "guard:" .. tostring(entry.id))
             end
         end
     end
@@ -156,14 +192,14 @@ function host:RefreshCompassPlaces()
 end
 
 function host:GetCompassPlaces(elapsed)
-    if not (addon:GetSetting("compassFlights") or addon:GetSetting("compassDungeons") or addon:GetSetting("compassServices")) then
-        self.compassPlaceVisible = nil
-        return {}
-    end
     self.compassPlaceScan = (self.compassPlaceScan or 2) + elapsed
     if self.compassPlaceDirty or self.compassPlaceScan >= 2 then
         self.compassPlaceScan = 0
         self:RefreshCompassPlaces()
+    end
+    if #self.compassPlacePoints == 0 then
+        self.compassPlaceVisible = self.compassPlacePoints
+        return self.compassPlaceVisible
     end
     self.compassPlaceVectors = (self.compassPlaceVectors or .2) + elapsed
     if self.compassPlaceVectors >= .2 then
@@ -172,7 +208,7 @@ function host:GetCompassPlaces(elapsed)
         local ok, map, x, y = pcall(addon.CurrentPosition, addon)
         local instance, north, west
         if ok and map and x and y then instance, north, west = World(map, x, y) end
-        local range = math.max(100, math.min(10000, addon:ReadableNumber(addon:GetSetting("compassPlaceRange")) or 2000))
+        local range = self:GetCompassRange()
         for _, point in ipairs(self.compassPlacePoints or {}) do
             point.bearing, point.distance = nil, nil
             if instance and point.instance == instance then
@@ -195,28 +231,10 @@ function host:InitializeCompassPlaces()
     local events = CreateFrame("Frame")
     self.compassPlaceEvents = events
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
-        "AREA_POIS_UPDATED", "TAXI_NODE_STATUS_CHANGED", "DYNAMIC_GOSSIP_POI_UPDATED" }) do events:RegisterEvent(event) end
+        "AREA_POIS_UPDATED", "TAXI_NODE_STATUS_CHANGED", "TAXIMAP_OPENED", "DYNAMIC_GOSSIP_POI_UPDATED" }) do events:RegisterEvent(event) end
     events:SetScript("OnEvent", function(_, event)
         self.compassPlaceDirty = true
         if event == "DYNAMIC_GOSSIP_POI_UPDATED" and addon:GetSetting("compassServices") then self:RefreshCompassPlaces() end
     end)
     self.compassPlaceDirty = true
 end
-
-for index, option in ipairs({
-    { "compassFlights", "Flight masters", "Show nearby flight masters for your faction, using the game's flight-point icons." },
-    { "compassDungeons", "Dungeon entrances", "Show nearby dungeon and raid entrances, with their names on hover." },
-    { "compassServices", "Town services", "Show service markers supplied by the game and remember directions you request from city guards. This is not a complete vendor or trainer directory." },
-}) do
-    local key = option[1]
-    addon.config.defaults[key] = false
-    table.insert(host.settingsSpec.entries, { key = key, label = option[2], desc = option[3], section = "compass", order = 20 + index, type = "toggle",
-        get = function() return addon:GetSetting(key) end,
-        set = function(_, value) addon:SetSetting(key, value); host.compassPlaceDirty = true; host:UpdateCompass(0) end })
-end
-addon.config.defaults.compassPlaceRange = 2000
-table.insert(host.settingsSpec.entries, { key = "compassPlaceRange", label = "Places range (yards)", section = "compass", order = 24,
-    type = "slider", min = 100, max = 10000, step = 100,
-    desc = "Show up to 64 nearby places within this distance. Quests and your tracked destination keep their own visibility.",
-    get = function() return addon:GetSetting("compassPlaceRange") end,
-    set = function(_, value) addon:SetSetting("compassPlaceRange", value); host.compassPlaceVectors = .2; host:UpdateCompass(0) end })

@@ -127,6 +127,7 @@ function host:Initialize()
     if initialized then return end
     initialized = true
     BazGPSDB = type(BazGPSDB) == "table" and BazGPSDB or {}
+    self:UpgradeCompassTracking(BazGPSDB)
     for key, value in pairs(config.defaults) do
         if BazGPSDB[key] == nil or type(BazGPSDB[key]) ~= type(value) then BazGPSDB[key] = Copy(value) end
     end

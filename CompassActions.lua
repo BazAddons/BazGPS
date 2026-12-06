@@ -33,6 +33,12 @@ function host:RouteToCompassTarget(target)
     -- The corpse marker already guides the ghost without replacing the living
     -- character's saved destination or suggesting unavailable travel abilities.
     if target.corpse then return end
+    if target.savedID then
+        for _, saved in ipairs(gps:WaypointStore().points) do
+            if saved.id == target.savedID then self:ActivateMapPin(saved); return end
+        end
+        return
+    end
     if gps:ReadableNumber(target.questID) then
         gps:TrackQuest(target.questID, true)
     else

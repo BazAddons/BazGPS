@@ -55,6 +55,7 @@ function Frame:Enable() self.enabled = true end
 function Frame:Disable() self.enabled = false end
 function Frame:SetupMenu(builder) self.menuBuilder = builder end
 function Frame:SetDefaultText(text) self.defaultText = text end
+function Frame:SetHighlightTexture(texture) self.highlightTexture = texture end
 function Frame:OverrideText(text) self.overrideText = text end
 function Frame:Click(button)
     if self.kind == 'CheckButton' then self.checked = not self.checked end

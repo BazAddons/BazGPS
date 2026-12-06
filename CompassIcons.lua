@@ -1,6 +1,15 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 local host = BazGPS
 local addon = host:GetModule("GPS")
+local trackingIcons = {
+    mailbox = "Interface\\Minimap\\Tracking\\Mailbox", repair = "Interface\\Minimap\\Tracking\\Repair",
+    bank = "Interface\\Minimap\\Tracking\\Banker", auction = "Interface\\Minimap\\Tracking\\Auctioneer",
+    inn = "Interface\\Minimap\\Tracking\\Innkeeper", stable = "Interface\\Minimap\\Tracking\\StableMaster",
+    profession = "Interface\\Minimap\\Tracking\\Profession", class = "Interface\\GossipFrame\\TrainerGossipIcon",
+    trainer = "Interface\\GossipFrame\\TrainerGossipIcon",
+    reagent = "Interface\\GossipFrame\\VendorGossipIcon", battlemaster = "Interface\\GossipFrame\\BattlemasterGossipIcon",
+    waypoint = "Interface\\Icons\\INV_Misc_Map_01",
+}
 
 local function Atlas(texture, name, maxSize)
     local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
@@ -101,7 +110,7 @@ function host:UpdateCompassMarker(marker, target, elapsed)
             end
         end
         if not painted then
-            local texture = placeKind == "flight" and "Interface\\TaxiFrame\\UI-Taxi-Icon-Green"
+            local texture = trackingIcons[placeKind] or placeKind == "flight" and "Interface\\TaxiFrame\\UI-Taxi-Icon-Green"
                 or placeKind == "dungeon" and "Interface\\LFGFrame\\LFGIcon-Dungeon"
                 or "Interface\\GossipFrame\\VendorGossipIcon"
             marker.icon:SetTexture(texture)

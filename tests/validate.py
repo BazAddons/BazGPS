@@ -176,11 +176,11 @@ thickness:SetValue(3)
 assert(BazGPSDB.compassThickness == 3 and BazGPS.compassFrame.rule:GetHeight() == 3)
 local quests = assert(FindControl(panel.content, "Show other quests", "CheckButton"))
 quests:Click(); assert(BazGPSDB.compassShowQuests == false)
-for _, label in ipairs({"Flight masters", "Dungeon entrances", "Town services"}) do
+for _, label in ipairs({"Flight masters", "Dungeon entrances", "Guard directions", "Profession trainers", "Mailboxes"}) do
     local control = assert(FindControl(panel.content, label, "CheckButton"))
     assert(not control:GetChecked()); control:Click(); assert(control:GetChecked()); control:Click()
 end
-local placesRange = assert(FindControl(panel.content, "Places range (yards)", "Slider"))
+local placesRange = assert(FindControl(panel.content, "Tracking range (yards)", "Slider"))
 placesRange:SetValue(2500); assert(BazGPSDB.compassPlaceRange == 2500)
 local savedWidth = BazGPSDB.compassWidth
 panel:OnRefresh()
@@ -581,6 +581,11 @@ for client in ("1.60.1", "12.1.5"):
     rt.execute(fixture)
     rt.execute((ROOT / "tests/test_places.lua").read_text(encoding="utf-8"))
     print(f"PASS: {client} places filters, faction/continent/range checks, native icons, service memory, clustering and navigation isolation")
+    rt = LuaRuntime(unpack_returned_tuples=True)
+    rt.globals().clientVersion = client
+    rt.execute(fixture)
+    rt.execute((ROOT / "tests/test_compass_tracking.lua").read_text(encoding="utf-8"))
+    print(f"PASS: {client} tracking menu, quest scopes, unlearned flights, Forever services, distance limits and saved-pin identity")
 
 for client in ("1.60.1", "12.1.5"):
     rt = LuaRuntime(unpack_returned_tuples=True)
