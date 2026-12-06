@@ -17,6 +17,10 @@ for key=0,4095 do M.tiles[0][key]=100000+key; M.tiles[1][key]=200000+key end
 Enum = {UIMapType={World=1,Continent=2,Zone=3,Dungeon=4}}
 local locations = {
     [1429]={mapType=3,instance=0,north=2000,west=2000,dn=-3333.333333,dw=-5000},
+    -- Outdoor map extents from Forever's UiMapAssignment (origins are synthetic).
+    [2652]={mapType=3,instance=1,north=2000,west=2000,dn=-1366.6660,dw=-2050}, -- Shen'dralas
+    [1432]={mapType=3,instance=0,north=2000,west=2000,dn=-1839.5830,dw=-2758.3331}, -- Loch Modan
+    [1426]={mapType=3,instance=0,north=2000,west=2000,dn=-3283.3333,dw=-4925}, -- Dun Morogh
     [1415]={mapType=2,instance=0,north=17066.66667,west=17066.66667,dn=-34133.33334,dw=-34133.33334},
     [1414]={mapType=2,instance=1,north=17066.66667,west=17066.66667,dn=-34133.33334,dw=-34133.33334},
     [947]={mapType=1}, [99]={mapType=4},
@@ -239,6 +243,30 @@ combat=false; M.events.scripts.OnEvent(nil,'PLAYER_REGEN_ENABLED')
 assert(not M.active and sc.mouseWheelZoomMode==2 and #sc.zoomLevels==2 and not M.terrain:IsShown())
 near(sc:GetCanvasScale(),sc.baseScale)
 assert(BazGPS:GetActiveWaypoint()==waypoint)
+-- A fitted zone always opens on parchment, even if a terrain tile would
+-- already be several hundred pixels wide. Zooming back out restores the overview.
+toggle.set(nil,true)
+for _,width in ipairs({800,1508}) do
+    sc:SetSize(width,width*2/3)
+    for _,id in ipairs({2652,1432,1426}) do
+        map.id=id; sc:CreateZoomLevels(); sc:ResetZoom(); map:OnMapChanged()
+        M:Update(.2)
+        assert(M.active and M.visibleTiles==0 and not M.terrain:IsShown(), 'parchment at minimum zoom: '..id)
+        M:SetView(M.minimum*1.25,.5,.5); M:Update(.2)
+        if width==1508 and id==2652 then
+            local _,t=next(M.tileTextures)
+            assert(t and t.alpha>0 and t.alpha<.5, 'first wheel step eases into terrain on a small zone')
+        end
+        M:SetView(M.minimum*6,.5,.5); M:Update(.2)
+        local _,t=next(M.tileTextures)
+        assert(t and t.alpha==1, 'fully opaque close-up terrain: '..id)
+        sc.scripts.OnMouseWheel(sc,-12)
+        for i=1,60 do M:Update(.016) end
+        near(sc:GetCanvasScale(),M.minimum)
+        assert(M.visibleTiles==0 and not M.terrain:IsShown(), 'zooming out clears old terrain: '..id)
+    end
+end
+sc:SetSize(800,533.333333)
 -- Unsupported/underground maps retain normal art and wheel behavior.
 toggle.set(nil,true)
 map.id=99; sc:CreateZoomLevels(); sc:ResetZoom(); map:OnMapChanged()

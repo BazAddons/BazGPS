@@ -92,6 +92,9 @@ function M:RenderTerrain(elapsed)
     local cx, cy = M.Number(sc:GetCurrentScrollX()), M.Number(sc:GetCurrentScrollY())
     if not scale or scale <= 0 or not cx or not cy then return self:HideTerrain() end
     local hu, hv = sc:GetWidth() / (2 * geometry.width * scale), sc:GetHeight() / (2 * geometry.height * scale)
+    -- The fitted overview is always parchment. Allow the full terrain blend
+    -- by 2x zoom, once tiles are also large enough to show useful detail.
+    local zoomAlpha = M.Smooth(scale / self.minimum, 1, 2)
     local used = 0
     self.tileTextures, self.freeTextures = self.tileTextures or {}, self.freeTextures or {}
     self.tilePass = (self.tilePass or 0) + 1
@@ -99,8 +102,7 @@ function M:RenderTerrain(elapsed)
         local l, r = math.max(cx - hu, region.l, 0), math.min(cx + hu, region.r, 1)
         local t, b = math.max(cy - hv, region.t, 0), math.min(cy + hv, region.b, 1)
         local tilePixels = M.TILE / -region.dw * (region.r - region.l) * geometry.width * scale
-        -- Art leads at normal zoom; terrain blends in as its detail becomes readable.
-        local alpha = M.Smooth(tilePixels, 200, 400)
+        local alpha = math.min(zoomAlpha, M.Smooth(tilePixels, 200, 400))
         if r > l and b > t and alpha > .001 then
             local north, west = M.ToWorld(region, l, t)
             local south, east = M.ToWorld(region, r, b)
