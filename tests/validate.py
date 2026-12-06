@@ -568,6 +568,13 @@ for client in ("1.60.1", "12.1.5"):
     rt = LuaRuntime(unpack_returned_tuples=True)
     rt.globals().clientVersion = client
     rt.execute(fixture)
+    rt.execute((ROOT / "tests/test_compass_actions.lua").read_text(encoding="utf-8"))
+    print(f"PASS: {client} compass selection, frozen group choices, place projection, pin reuse, drag, pooling and routing")
+
+for client in ("1.60.1", "12.1.5"):
+    rt = LuaRuntime(unpack_returned_tuples=True)
+    rt.globals().clientVersion = client
+    rt.execute(fixture)
     rt.execute((ROOT / "tests/test_places.lua").read_text(encoding="utf-8"))
     print(f"PASS: {client} places filters, faction/continent/range checks, native icons, service memory, clustering and navigation isolation")
 
@@ -591,7 +598,7 @@ print("PASS: Forever route controller, cooldown/preferences, pin preservation, c
 rt = LuaRuntime(unpack_returned_tuples=True)
 rt.execute(fixture)
 rt.execute((ROOT / "tests/test_route_map.lua").read_text(encoding="utf-8"))
-print("PASS: map route geometry, layers, clipping, zoom, progress, animations, click-through markers, lifecycle and pooling")
+print("PASS: map route geometry, layers, clipping, zoom, progress, animations; directions scrolling, collapse, resize, selection, lifecycle and pooling")
 
 rt = LuaRuntime(unpack_returned_tuples=True)
 rt.globals().clientVersion = "12.1.5"

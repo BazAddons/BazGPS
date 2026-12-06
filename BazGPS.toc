@@ -24,6 +24,7 @@ MapPins.xml
 CompassIcons.lua
 Compass.lua
 CompassQuests.lua
+CompassActions.lua
 Data/ForeverDungeons.lua
 CompassPlaces.lua
 CompassCorpse.lua
@@ -75,6 +76,7 @@ Routes/Vendor/Navigation.lua
 Routes/Vendor/MapRoute.lua
 Routes/Controller.lua
 Routes/MapOverlay.lua
+Routes/Directions.lua
 Routes/Settings.lua
 Options.lua
 UserGuide.lua

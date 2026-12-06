@@ -9,7 +9,7 @@ local function Setting(key, label, order, kind, extra)
     entry.get = function() return gps:GetSetting(key) end
     entry.set = function(_, value)
         gps:SetSetting(key, value)
-        if key == "routesMap" or key == "routesMapAnimate" then
+        if key == "routesMap" or key == "routesMapAnimate" or key == "routesDirections" then
             routes.MapOverlay:Invalidate()
             return
         end
@@ -38,6 +38,8 @@ Setting("routesMap", "Show route on the world map", 9, "toggle", {
     desc = "Draw walking trails, travel connections and portal stops. Hover a stop for directions. Completed sections fade as you travel." })
 Setting("routesMapAnimate", "Animate the active route", 9.5, "toggle", {
     desc = "Moving dots and dashes show your next leg; a gentle beacon highlights its destination. Turn off for a still route." })
+Setting("routesDirections", "Expand map directions", 9.6, "toggle", {
+    desc = "Show the itinerary along the map's left edge, with travel steps, estimates and current progress. Collapse it from the panel to see more of the map." })
 local entries = host.settingsSpec.entries
 entries[#entries + 1] = { key = "routeSearch", label = "Find a place", section = "routes", order = 10, type = "input",
     desc = "Enter at least two letters of a town, inn or other named place. Shows up to 40 matches; refine your search for more.",

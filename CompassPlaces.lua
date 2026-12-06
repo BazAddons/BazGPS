@@ -53,7 +53,7 @@ function host:RefreshCompassPlaces()
         local key = kind .. ":" .. tostring(id or (map .. ":" .. title))
         if seen[key] then return end
         seen[key] = true
-        local point = { placeID = key, placeKind = kind, category = labels[kind], title = title,
+        local point = { placeID = key, placeKind = kind, category = labels[kind], title = title, map = map, x = x, y = y,
             selected = false, instance = instance, north = north, west = west,
             atlas = Text(info.atlasName), textureIndex = addon:ReadableNumber(info.textureIndex), note = Text(info.note) }
         points[#points + 1] = point
@@ -144,6 +144,7 @@ function host:RefreshCompassPlaces()
                     local names, raid = {}, false
                     for _, wing in ipairs(entry[4]) do names[#names + 1] = wing[2]; raid = raid or wing[3] end
                     points[#points + 1] = { placeID = "entrance:" .. index, placeKind = "dungeon", category = "Dungeon entrance",
+                        map = entry.map, x = entry.map and entry[2], y = entry.map and entry[3],
                         title = table.concat(names, " / "), selected = false, instance = instance, north = north, west = west,
                         atlas = raid and "Raid" or "Dungeon" }
                 end

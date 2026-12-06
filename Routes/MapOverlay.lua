@@ -58,6 +58,7 @@ end
 
 function M:Hide()
     if self.frame then self.frame:Hide(); self.card:Hide() end
+    if routes.Directions then routes.Directions:Hide() end
     if self.hovered then GameTooltip:Hide(); self.hovered = nil end
     self.marching = {}
     self.viewKey = nil
@@ -319,6 +320,7 @@ function M:Tick(elapsed)
     self:SyncLevels()
     local plan, model, mapID = routes.plan, routes.model, self.map:GetMapID()
     self:UpdateCard(model)
+    routes.Directions:Update(self)
     if not plan or (model and model.replan) then self.frame:Hide(); return end
     if self.plan ~= plan or self.mapID ~= mapID then self:Cache(plan,mapID) end
     local v = self:View()

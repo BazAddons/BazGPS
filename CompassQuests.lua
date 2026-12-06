@@ -28,21 +28,41 @@ function host:ShowCompassTooltip(marker)
         if target.behind then parts[#parts + 1] = "Behind you" end
         if #parts > 0 then GameTooltip:AddLine(table.concat(parts, "  ·  "), .85, .85, .85) end
     end
+    local hint = #targets > 1 and "Click to choose a destination" or "Click to route here"
+    if #targets == 1 and targets[1].corpse then hint = "Guiding to your corpse" end
+    GameTooltip:AddLine(hint, .35, .95, .83)
     GameTooltip:Show()
 end
 
 function host:EnableCompassTooltip(marker)
-    -- Hover works while the compass is locked; clicks pass through to the
-    -- world (or the unlocked compass's drag handler).
-    marker:EnableMouse(false)
-    marker:EnableMouseMotion(true)
-    marker:SetPropagateMouseClicks(true)
     local function HideTooltip(self)
         if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
     end
     marker:SetScript("OnEnter", function(self) host:ShowCompassTooltip(self) end)
     marker:SetScript("OnLeave", HideTooltip)
-    marker:SetScript("OnHide", HideTooltip)
+    marker:SetScript("OnHide", function(self)
+        HideTooltip(self)
+        if self.dragged and host.compassFrame then host.compassFrame:StopDragging() end
+    end)
+    marker:RegisterForClicks("LeftButtonUp")
+    marker:RegisterForDrag("LeftButton")
+    marker:SetScript("OnMouseDown", function(self) self.dragged = nil end)
+    marker:SetScript("OnClick", function(self)
+        if not self.dragged then host:ClickCompassMarker(self) end
+    end)
+    marker:SetScript("OnDragStart", function(self)
+        local frame = host.compassFrame
+        if frame and addon:GetSetting("compassLocked") ~= true then
+            self.dragged = true
+            frame:GetScript("OnDragStart")(frame)
+        end
+    end)
+    marker:SetScript("OnDragStop", function() if host.compassFrame then host.compassFrame:StopDragging() end end)
+    -- Only the icon hit boxes consume clicks; the locked heading line stays
+    -- click-through. Set these after scripts, which can enable mouse input.
+    marker:EnableMouse(true)
+    marker:EnableMouseMotion(true)
+    marker:SetPropagateMouseClicks(false)
 end
 
 local function AssignTooltip(marker, targets)
@@ -82,7 +102,8 @@ end
 function host:LayoutCompassQuests(frame, facing, elapsed, active, activeDelta)
     local primary = {}
     if active then
-        primary[1] = { title = active.title, questID = active.questID,
+        primary[1] = { title = active.routeTitle or active.title, questID = active.questID, corpse = active.corpse,
+            point = not active.corpse and (addon:GetActiveWaypoint() or addon.questTarget) or nil,
             distance = addon:ReadableNumber(active.distance), selected = true,
             behind = activeDelta and math.abs(activeDelta) > PI / 2 }
     end
@@ -160,7 +181,7 @@ end
 
 addon.config.defaults.compassShowQuests = true
 table.insert(host.settingsSpec.entries, { key = "compassShowQuests", label = "Show other quests", section = "compass", order = 7,
-    type = "toggle", desc = "Show located quests from your whole quest log. Hover a marker for names; a number groups nearby directions.",
+    type = "toggle", desc = "Show located quests from your whole quest log. Click a marker to route there; numbered groups open a destination picker.",
     get = function() return addon:GetSetting("compassShowQuests") end,
     set = function(_, value)
         addon:SetSetting("compassShowQuests", value)

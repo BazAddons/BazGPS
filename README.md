@@ -49,6 +49,19 @@ to create a destination. The arrow and compass show the next instruction while
 the final destination stays saved. `/gps route` shows the itinerary and estimated
 time; `/gps reroute` recalculates from your current position.
 
+Click a compass marker to navigate to it. Numbered groups open a destination
+picker, so you can select any quest or place in that direction. Quest clicks
+take priority over automatic tracking; repeated place clicks reuse the saved pin.
+Markers stay clickable while the compass is locked; the line between them is
+click-through. On Retail these clicks use direct guidance.
+
+A collapsible **Directions** panel sits along the map's left edge on Forever.
+It lists travel steps and estimates, highlights the current step, and follows
+your progress. Scroll to review other steps; click one to view its map without
+changing your destination. **Recalculate** refreshes the route and **Stop** clears
+guidance. The `<` button collapses the panel; **Directions >** restores it. On a
+very small map, **Directions...** opens the separate itinerary window instead.
+
 The world map shows teal walking trails, gold flight connections, blue transport
 links and violet portal departure/arrival markers. The current leg animates,
 completed travel fades, and hover markers explain each stop. A compact map card

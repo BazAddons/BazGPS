@@ -1,5 +1,7 @@
 # 012-preview
 
+- Added a collapsible directions panel on the map's left edge, with travel steps, per-leg estimates, current-step highlighting, automatic progress scrolling, map previews, recalculate and stop controls.
+- Click compass markers to select destinations. Grouped markers open a scrollable picker; quests use explicit tracking and places reuse matching saved pins. Locked compass lines remain click-through between markers.
 - Moved the route summary to the map's bottom-right corner, clear of the zone title and quest-pane toggle.
 - Added Forever world-map routes: road-following walking trails, distinct flight/transport connections, portal departure/arrival markers, hover directions and a compact destination/ETA card.
 - Animate the current leg and next-stop beacon, fade completed travel, and keep route strokes readable at any zoom. Map overlay and animation have separate Routes toggles.

@@ -1,0 +1,84 @@
+local gps = BazGPS:GetModule('GPS')
+local function setting(key,value)
+    for _,e in ipairs(BazGPS.settingsSpec.entries) do if e.key==key then e.set(nil,value); return end end
+end
+setting('compass',true)
+local frame = BazGPS.compassFrame
+local function marker(targets)
+    local m = BazGPS:CreateCompassMarker(frame); m.tooltipTargets=targets; return m
+end
+local one = marker({{questID=7,title='Quest seven',selected=false}})
+local selected = gps:AddWaypoint(37,.3,.2,'Old pin')
+one:Click()
+assert(gps.questID==7 and gps.questExplicit and not gps:GetActiveWaypoint())
+gps:FollowSuperTrackedQuest(8)
+assert(gps.questID==7, 'compass click is explicit and resists automatic quest changes')
+
+local group = marker({{questID=8,title='Eight',selected=false},{questID=9,title='Nine',selected=false}})
+group:Click()
+local picker = BazGPS.compassPicker
+assert(picker:IsShown() and #picker.rows==2 and gps.questID==7)
+group.tooltipTargets[2].questID=10
+group.tooltipTargets={{questID=11,title='Eleven'}}
+picker.rows[2]:Click()
+assert(gps.questID==9 and not picker:IsShown(), 'open choices do not follow changing pooled markers')
+group:Click(); assert(gps.questID==11, 'single targets route directly')
+
+local flight = marker({{map=37,x=.6,y=.4,title='Flight master',placeKind='flight',selected=false}})
+flight:Click()
+local destination=gps:GetActiveWaypoint()
+assert(destination.title=='Flight master' and gps.questID==nil and not gps.navigationMuted)
+local count=#gps:WaypointStore().points
+flight:Click(); assert(gps:GetActiveWaypoint()==destination and #gps:WaypointStore().points==count)
+
+local oldProjection=C_Map.GetMapPosFromWorldPos
+C_Map.GetMapPosFromWorldPos=function(instance,world,hint)
+    assert(instance==0)
+    if hint==37 then return 37,CreateVector2D(1.8,-.2) end
+    return 947,CreateVector2D(.3,.4)
+end
+local entrance = marker({{title='World entrance',instance=0,north=50,west=60,selected=false}})
+entrance:Click()
+assert(gps:GetActiveWaypoint().map==947 and gps:GetActiveWaypoint().x==.3)
+C_Map.GetMapPosFromWorldPos=function() error('unavailable') end
+local before=gps:GetActiveWaypoint()
+entrance:Click(); assert(gps:GetActiveWaypoint()==before, 'failed projection preserves the destination')
+C_Map.GetMapPosFromWorldPos=oldProjection
+
+-- Choosing the original destination from an overlap never saves an intermediate leg.
+local primary=marker({{title='Original destination',point=selected,selected=true}, {questID=8,title='Other quest'}})
+primary:Click(); selected.x=.9
+picker.rows[1]:Click()
+assert(gps:GetActiveWaypoint().x==.3, 'saved-pin choice snapshots its coordinates')
+local corpse=marker({{corpse=true,title='Corpse',selected=true}})
+before=gps:GetActiveWaypoint(); corpse:Click(); assert(gps:GetActiveWaypoint()==before)
+
+-- Dragging an unlocked icon moves the compass without selecting it.
+setting('compassLocked',false)
+one.scripts.OnMouseDown(one); one.scripts.OnDragStart(one)
+assert(frame.dragging)
+one.scripts.OnDragStop(one); one:Click()
+assert(not frame.dragging and gps:GetActiveWaypoint()==before)
+one.scripts.OnMouseDown(one); one:Click(); assert(gps.questID==7)
+setting('compassLocked',true)
+assert(not frame.mouse and one.mouse and not one.propagateClicks)
+
+local choices={}; for i=1,30 do choices[i]={questID=i,title='Quest '..i} end
+group.tooltipTargets=choices; group:Click()
+assert(picker:GetHeight()<=352 and picker.scroll:GetVerticalScrollRange()>0)
+picker.scroll.scripts.OnMouseWheel(picker.scroll,-30)
+assert(picker.scroll:GetVerticalScroll()>0)
+local frames=#SettingsTestFrames
+for _=1,10 do group:Click() end
+assert(#SettingsTestFrames==frames, 'choice buttons are pooled')
+group.tooltipTargets={choices[1],choices[2]}; group:Click()
+assert(not picker.rows[3]:IsShown() and picker.scroll:GetVerticalScroll()==0)
+
+if BazGPS.Routes then
+    setting('routesEnabled',true)
+    flight:Click()
+    assert(BazGPS.Routes.point.title=='Flight master' and BazGPS.Routes.worker,
+        'Forever compass selection starts the real route controller')
+else
+    assert(BazGPS.Routes==nil, 'Retail clicks retain direct guidance without route UI')
+end

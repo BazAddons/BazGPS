@@ -87,7 +87,7 @@ assert(frame.marker.count:GetText() == '2') -- selected pin + north quest
 local east = assert(frame.questMarkers[1])
 assert(#frame.questMarkers == 1 and east.count:GetText() == '2')
 assert(east.icon.atlas == 'UI-QuestPoi-QuestNumber' and east.selected == false)
-assert(east.mouse == false and east.mouseMotion and east.propagateClicks)
+assert(east.mouse and east.mouseMotion and not east.propagateClicks and not frame.mouse)
 east.scripts.OnEnter(east)
 local text = table.concat(GameTooltip.lines, '\n')
 assert(text:find('Quest 8',1,true) and text:find('Quest 9',1,true) and text:find('100 yd',1,true))

@@ -94,6 +94,7 @@ function host:CreateCompass()
     end
     local function UpdateMouse(f)
         local unlocked = f:IsShown() and addon:GetSetting("compassLocked") ~= true
+        if not f:IsShown() and host.compassPicker then host.compassPicker:Hide() end
         if not unlocked then StopDragging(f) end
         f:SetMovable(unlocked)
         f:EnableMouse(unlocked)
@@ -249,7 +250,7 @@ end
 Setting("showArrow", "Show navigation arrow", "appearance", 0, "toggle")
 Setting("compass", "Show compass line", "compass", 1, "toggle")
 Setting("compassLocked", "Lock compass", "compass", 2, "toggle", {
-    desc = "Unlock to drag with the left mouse button. Locked makes the compass click-through.",
+    desc = "Unlock to drag with the left mouse button. The line is click-through when locked; destination markers remain clickable.",
 })
 Setting("compassCentered", "Keep horizontally centered", "compass", 3, "toggle", {
     desc = "Stay centered across the screen. When unlocked, drag up or down to set the height.",

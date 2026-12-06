@@ -4,7 +4,8 @@ local M, engine = routes.MapOverlay, routes.engine
 local Frame = getmetatable(CreateFrame()).__index
 local combat, scale, cx, cy, playerX, playerY = false, .8, .5, .5, .2, .3
 InCombatLockdown = function() return combat end
-GameTooltip={SetOwner=function() end,SetText=function(self,text) self.text=text end,
+GameTooltip={SetOwner=function(self,owner) self.owner=owner end,IsOwned=function(self,owner) return self.owner==owner end,
+    SetText=function(self,text) self.text=text end,
     AddLine=function() end,Show=function(self) self.shown=true end,Hide=function(self) self.shown=false end}
 function Frame:SetFrameLevel(n) assert(not combat); self.frameLevel=n end
 function Frame:GetFrameLevel() return self.frameLevel or 1 end
@@ -162,3 +163,51 @@ routes.point={map=1,x=.4,y=.5,title='New destination'}; routes.reason='Planning 
 M:Tick(.05); assert(not M.frame:IsShown() and M.card:IsShown(), 'planning never displays stale route geometry')
 routes:Fail('No route'); assert(not M.frame:IsShown())
 routes.point=nil; M:Tick(.05); assert(not M.card:IsShown())
+
+-- Directions follow real plan state, without changing native canvas geometry.
+local D=routes.Directions
+assert(not D.frame:IsShown() and not D.toggle:IsShown())
+local canvasW,canvasH=sc.Child:GetWidth(),sc.Child:GetHeight()
+routes.point={map=1,x=.85,y=.85,title='Lakeshire'}; routes.plan=plan; routes.reason=nil
+routes.model={index=1,total=5,step=plan.steps[1],remaining=600}
+M:Tick(.05)
+assert(D.frame:IsShown() and not D.toggle:IsShown() and #D.rows>=5)
+assert(D.rows[1].bg:IsShown() and not D.rows[2].bg:IsShown())
+assert(D.rows[2].time:GetText()==engine.Journey:FormatTime(120))
+assert(D.scroll:GetVerticalScrollRange()>0, 'long itinerary scrolls within its panel')
+D.scroll.scripts.OnMouseWheel(D.scroll,-2)
+local offset=D.scroll:GetVerticalScroll()
+routes.model.remaining=599; M:Tick(.05)
+assert(D.scroll:GetVerticalScroll()==offset, 'ETA refresh does not steal manual scroll position')
+routes.model.index=4; routes.model.step=plan.steps[4]; M:Tick(.05)
+assert(D.rows[4].bg:IsShown() and D.rows[1].alpha<1 and D.scroll:GetVerticalScroll()>offset)
+assert(D.status:GetText()=='Step 4 of 5')
+D.close:Click(); assert(not D.frame:IsShown() and D.toggle:IsShown() and BazGPSDB.routesDirections==false)
+assert(routes.plan==plan and routes.model.index==4)
+D.toggle:Click(); assert(D.frame:IsShown() and BazGPSDB.routesDirections)
+sc:SetWidth(500); M:Tick(.05); assert(not D.frame:IsShown() and D.toggle:IsShown())
+D.toggle:Click(); assert(routes.window:IsShown(), 'small maps can still open the itinerary'); routes.window:Hide()
+sc:SetWidth(800); M:Tick(.05); assert(D.frame:IsShown())
+sc:SetHeight(300); M:Tick(.05); assert(not D.frame:IsShown())
+sc:SetHeight(533.333333); M:Tick(.05); assert(D.frame:IsShown())
+assert(sc.Child:GetWidth()==canvasW and sc.Child:GetHeight()==canvasH)
+function map:SetMapID(id) self.id=id; self:OnMapChanged() end
+D.rows[3]:Click(); assert(map.id==2 and routes.plan==plan and routes.model.index==4)
+M:Tick(.05); assert(D.frame:IsShown())
+combat=true; D.rows[4]:Click(); assert(map.id==2); combat=false
+local frameCount=#SettingsTestFrames
+for i=1,30 do M:Tick(.05) end
+assert(#SettingsTestFrames==frameCount, 'itinerary refresh reuses frames')
+routes.plan=nil; routes.model=nil; routes.reason='Planning route...'; M:Tick(.05)
+assert(D.empty:IsShown() and not D.rows[1]:IsShown())
+routes.reason='Direct guidance: no travel route available'; M:Tick(.05)
+assert(D.empty:GetText()==routes.reason, 'fallback reason updates without a new plan')
+assert(D.summary:GetText()=='Direct guidance')
+routes.plan=plan; routes.model={replan=true}; M:Tick(.05)
+assert(not D.rows[1]:IsShown(), 'replanning hides a stale itinerary')
+routes.plan=plan; routes.model={finished=true}; M:Tick(.05)
+assert(D.summary:GetText()=='Arrived at your destination' and not D.rows[5].bg:IsShown())
+assert(D.progress:GetWidth()==D.track:GetWidth())
+map:Hide(); assert(not D.frame:IsShown() and not D.toggle:IsShown())
+map:Show(); M:Tick(.05); D.stop:Click()
+assert(not routes.point and not D.frame:IsShown() and not D.toggle:IsShown())

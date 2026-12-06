@@ -13,7 +13,7 @@ local function Atlas(texture, name, maxSize)
 end
 
 function host:CreateCompassMarker(parent)
-    local marker = CreateFrame("Frame", nil, parent)
+    local marker = CreateFrame("Button", nil, parent)
     marker:SetSize(24, 24)
     marker:EnableMouse(false)
     marker.icon = marker:CreateTexture(nil, "ARTWORK")
