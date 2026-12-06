@@ -197,6 +197,8 @@ assert(D.frame.point[4]>halfway, "another click reverses an in-flight slide")
 clickTab(); advance(.23)
 assert(not D.frame:IsShown() and D.toggle:IsShown() and BazGPSDB.routesDirections==false)
 assert(D.frame.point[4]+D.width<=0 and not D.clip:GetScript("OnUpdate"))
+local foldedTabX = D.frame.point[4] + D.width + D.toggle.point[4]
+assert(foldedTabX >= -3 and foldedTabX <= 0, "folded tab stays at the map edge with its icon visible")
 assert(routes.plan==plan and routes.model.index==4)
 clickTab(); advance(.23); assert(D.frame:IsShown() and BazGPSDB.routesDirections and D.frame.point[4]==0)
 sc:SetWidth(500); M:Tick(.05); assert(D.frame:IsShown())

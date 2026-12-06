@@ -6,6 +6,7 @@ local D = { rows = {} }
 routes.Directions = D
 gps.config.defaults.routesDirections = true
 local TOP_INSET, BOTTOM_INSET = 48, 44
+local TAB_TOP = 28
 local SLIDE_SECONDS = .22
 local INK = {.14, .08, .035}
 local MUTED_INK = {.29, .19, .11}
@@ -37,7 +38,7 @@ function D:PositionDrawer()
     local eased = fraction * fraction * (3 - 2 * fraction)
     -- Leave the tab exposed at the map edge when the page is folded.
     self.frame:ClearAllPoints()
-    self.frame:SetPoint("TOPLEFT", self.clip, "TOPLEFT", (self.drawerWidth + 6) * (eased - 1), -4)
+    self.frame:SetPoint("TOPLEFT", self.clip, "TOPLEFT", self.drawerWidth * (eased - 1), -4)
 end
 
 local function Slide(_, elapsed)
@@ -54,7 +55,7 @@ function D:DisplayDrawer(expanded, width, available, animate)
     local resized = self.drawerWidth ~= width
     if resized or available ~= self.clipHeight then
         self.drawerWidth, self.clipHeight = width, available
-        self.clip:SetSize(width + self.toggle:GetWidth() + 12, math.max(available + 10, self.toggle:GetHeight() + 26))
+        self.clip:SetSize(width + self.toggle:GetWidth() + 12, math.max(available + 10, self.toggle:GetHeight() + TAB_TOP + 8))
         self.frame:SetWidth(width)
     end
     if not resized and expanded == self.expanded and self.slide ~= nil then return end
@@ -173,7 +174,7 @@ function D:Ensure(overlay)
     self.hint:SetText("Select a step to view its map")
     local tab = CreateFrame("Frame", nil, self.clip, "LargeSideTabButtonTemplate")
     self.toggle = tab
-    tab:SetPoint("TOPLEFT", f, "TOPRIGHT", 3, -18)
+    tab:SetPoint("TOPLEFT", f, "TOPRIGHT", -3, -TAB_TOP)
     tab.Icon:SetTexture(gps.config.icon)
     if tab.SetFillToInterior then tab:SetFillToInterior(true, 40) else tab.Icon:SetSize(30, 30) end
     tab.Icon:SetTexCoord(.04, .96, .04, .96)
@@ -206,7 +207,8 @@ function D:Row(index)
     row.number=Text(row,"GameFontNormalSmall",0,0,{1,.91,.65})
     row.number:ClearAllPoints()
     row.number:SetSize(24,24)
-    row.number:SetPoint("CENTER",row.circle,"CENTER",0,-1)
+    -- The narrow 1 sits right of center in the native font's character cell.
+    row.number:SetPoint("CENTER",row.circle,"CENTER",index == 1 and -.75 or 0,-.5)
     row.number:SetJustifyH("CENTER")
     row.number:SetJustifyV("MIDDLE")
     row.number:SetWordWrap(false)
