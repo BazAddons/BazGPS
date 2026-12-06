@@ -2,7 +2,7 @@
 ## Title: BazGPS
 ## Notes: Independent waypoint arrow, distance and travel estimates. No navigation addon required.
 ## Author: Baz4k
-## Version: 011
+## Version: 012-preview
 ## X-License: GPL-2.0-or-later
 ## X-Curse-Project-ID: 1856613
 ## SavedVariables: BazGPSDB
@@ -31,6 +31,49 @@ Fonts.lua
 Minimap.lua
 MinimapButton.lua
 Launcher.lua
+Routes/Bootstrap.lua
+Routes/Vendor/Constants.lua
+Routes/Vendor/Locales.lua
+Routes/Vendor/Locales_UI.lua
+Routes/Vendor/Data/Forever/Containers.lua
+Routes/Vendor/Data/Forever/Nodes_EasternKingdoms.lua
+Routes/Vendor/Data/Forever/Nodes_Kalimdor.lua
+Routes/Vendor/Data/Forever/Nodes_ZephrasIsle.lua
+Routes/Vendor/Data/Forever/Edges.lua
+Routes/Vendor/Data/Forever/Flights.lua
+Routes/Vendor/Data/Forever/Borders.lua
+Routes/Vendor/Data/Forever/Pois.lua
+Routes/Vendor/Data/Forever/Blackrock.lua
+Routes/Vendor/Data/Forever/Abilities.lua
+Routes/Vendor/Data/Forever/RidingSkills.lua
+Routes/Vendor/Data/Forever/Professions.lua
+Routes/Vendor/Data/Forever/WeaponSkills.lua
+Routes/Vendor/Data/Forever/ClassSpells.lua
+Routes/Vendor/Data/Forever/Game.lua
+Routes/Vendor/Data/Forever/PathFactors.lua
+Routes/Vendor/Data/Forever/Roads.lua
+Routes/Vendor/Data/Forever/Steep.lua
+Routes/Vendor/Data/Forever/CityPaths.lua
+Routes/Vendor/Data/Forever/NodeNames_enUS.lua
+Routes/Vendor/Data/Forever/TownNames_enUS.lua
+Routes/Vendor/Data/Forever/InstanceNames_enUS.lua
+Routes/Vendor/Data/Forever/Geometry.lua
+Routes/Vendor/World.lua
+Routes/Vendor/NodeNames.lua
+Routes/Vendor/Hearth.lua
+Routes/Vendor/FlightKnowledge.lua
+Routes/Vendor/PlayerAbilities.lua
+Routes/Vendor/Equipment.lua
+Routes/Vendor/MovementSpeed.lua
+Routes/Vendor/EdgeRequirements.lua
+Routes/Vendor/TravelGraph.lua
+Routes/Vendor/RoadNet.lua
+Routes/Vendor/Pathfinder.lua
+Routes/Vendor/Location.lua
+Routes/Vendor/Journey.lua
+Routes/Vendor/Navigation.lua
+Routes/Controller.lua
+Routes/Settings.lua
 Options.lua
 UserGuide.lua
 Map/Data/ForeverMinimap.lua

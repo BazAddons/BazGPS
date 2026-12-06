@@ -1,0 +1,167 @@
+{
+  "source": "https://github.com/tr0tsky0/Mapzeroth",
+  "revision": "4fbc0e807ce73d623c5e761e28a36c20d426d5b9",
+  "license": "MIT",
+  "files": {
+    "Constants.lua": {
+      "upstream_sha256": "17ae022cd284d5cc384f702681d361685dacea1878a721432b841eab7f498360",
+      "adapted_sha256": "590bc650b24bd36607f4c635ffe937ad442b61b03ed8a15923344af6af175f9f"
+    },
+    "Locales.lua": {
+      "upstream_sha256": "beff4310868d425a18f4f5dd7dcabd1b8a639ca818814609bef1c6d109a59c91",
+      "adapted_sha256": "105b254c95974c2837ddc7157ee673681e506eaac214bdba52e8d094b4cc56af"
+    },
+    "Locales_UI.lua": {
+      "upstream_sha256": "2b73a2fb3a14a8bb17dbbdbb1ae61bd386058ba763bda8ac9e0e7bbc39bfffc7",
+      "adapted_sha256": "e782a5a37e34f9d84fbf1eef5d682081b14772f6f14edf95fcf3c3c270075830"
+    },
+    "Data/Forever/Containers.lua": {
+      "upstream_sha256": "a5bfc643739753625d9ad802d0e1e70664e4f03e4b0062cccb34e9184ac62dbf",
+      "adapted_sha256": "e78b5b734b8d8b345bb4764347cf22030f06cd57dba1379a9b670f390b7f5ae1"
+    },
+    "Data/Forever/Nodes_EasternKingdoms.lua": {
+      "upstream_sha256": "547e0313360263a940cac56109613c5f6c10ec251c35f4722206c9520c76ef44",
+      "adapted_sha256": "5cd8a5442975b17e2add47cc3eae46de97b91f45f003ee7ca4800916a3b94514"
+    },
+    "Data/Forever/Nodes_Kalimdor.lua": {
+      "upstream_sha256": "5fabb810038a80108aabed65636a14c7c8121db82e2b7fc956ab5ea4c9dd8ee9",
+      "adapted_sha256": "93939a355cb54211cf420547d194aaa1debfbc7f5c8969a6e149f72007fef465"
+    },
+    "Data/Forever/Nodes_ZephrasIsle.lua": {
+      "upstream_sha256": "8cb0c47aa624b98f5a995ffdf5150fd0b1819bb9606636c004bb1fa85ad15f14",
+      "adapted_sha256": "46dc21e5d3fef05e2cc3fa09fb236d4a81a49748ef9819ce14952c990407aa8c"
+    },
+    "Data/Forever/Edges.lua": {
+      "upstream_sha256": "1620240d2aff27334b34ac7bb6db188b9452e31bd72ffb2dfcbf0172dc98e234",
+      "adapted_sha256": "760b74ca962bd2ab93d4bba947598ab68978d8b9dbad4cce9aa5b555c521f9e9"
+    },
+    "Data/Forever/Flights.lua": {
+      "upstream_sha256": "69da48451cef3cbf66c2514984ad89d6484fcc4cf300b11c297968d7996e8111",
+      "adapted_sha256": "9efb2104f489c3be2c55b864a7dff0d3efcd9e574f05f35b2dc2dc3338da0e85"
+    },
+    "Data/Forever/Borders.lua": {
+      "upstream_sha256": "9bc41789683dcb7247e30a980254a9b9e692a3b45407b41ac63c3bb5fb5887e1",
+      "adapted_sha256": "ee8543f94e12221b9fa5cfb2b91672f3913c62e19c7999190babf792d37d774a"
+    },
+    "Data/Forever/Pois.lua": {
+      "upstream_sha256": "425212de63e04339374d65b37490ffbc05cf5a68041b9e4d4cf5cae47539825a",
+      "adapted_sha256": "5bd84f6b28b0068c897d6174e406b53251c7168adbc7887004d276fdec84097b"
+    },
+    "Data/Forever/Blackrock.lua": {
+      "upstream_sha256": "dce302f3e8f0752217099e3c6fa5fb14f8c9b76884e09df89067d2a3070c28ab",
+      "adapted_sha256": "a43395f75aaff64f2a87b273921f48764d4c42e0b6d4673c55ed93ef894c3bc5"
+    },
+    "Data/Forever/Abilities.lua": {
+      "upstream_sha256": "35e7c1f4d4c055e322f9d2400dfbc213006aa00fc2a81a4c0bcd8c5d8692f8df",
+      "adapted_sha256": "457ca445ef307e36764d0dea0789cc6cd1836a6894829c2f827e8aece0c74438"
+    },
+    "Data/Forever/RidingSkills.lua": {
+      "upstream_sha256": "266fb725618b2279ee746f1b77930fc22a4a9a8beed206b6f9d81fb8f10ba278",
+      "adapted_sha256": "770df819a3e555956b7f56412cb64c58e9571bf29d602f863e203557a35e8212"
+    },
+    "Data/Forever/Professions.lua": {
+      "upstream_sha256": "5a4403d5687632a3f3d492f6b243286c61d3bed442e780e186e7ca629d3b2bbc",
+      "adapted_sha256": "83b631bfc586998cf8a6c0d6127ad01a6438d7149e8563ed90e0ff32f235c637"
+    },
+    "Data/Forever/WeaponSkills.lua": {
+      "upstream_sha256": "d2e3af83e2edc7fa235c007bd8e0e16588a57383118a848d9f7112c612fd271d",
+      "adapted_sha256": "d656ed6c111ec4ecc6f0ce629e41141543116c65dab620d4c6aef6650192641a"
+    },
+    "Data/Forever/ClassSpells.lua": {
+      "upstream_sha256": "b8d06b54dbb9313a38090cf0f0c8541cef54c858bef3da5b6068f0134e82a8d8",
+      "adapted_sha256": "ab88d2873525992944e4ef4dea82feba9bb24ec928a05a30b593c7dfe50cc6ea"
+    },
+    "Data/Forever/Game.lua": {
+      "upstream_sha256": "471fbffb364aaa2ad81b7e1e560006740a3a2435de4e284d883c60a2a837a35b",
+      "adapted_sha256": "44c8ffaf1d572c249d55a0eed2ae15fafb459d297f384880813cef8115db8a43"
+    },
+    "Data/Forever/PathFactors.lua": {
+      "upstream_sha256": "710f6cdf644962c7755fea1b8fa2535fea35c728e543fabea0e6f5daf4668f41",
+      "adapted_sha256": "25e8ecf4fcf978a6a5fce2c3a2b026e489d03489ff04087b79515c101108faab"
+    },
+    "Data/Forever/Roads.lua": {
+      "upstream_sha256": "f611a4df992000bc05e0852e84aa6ce7c848a116659436a675ce39e401fd18ae",
+      "adapted_sha256": "ce0e28fe69850de37241e2c174fb4b22b8f5ab81445e4ced90d671089561829b"
+    },
+    "Data/Forever/Steep.lua": {
+      "upstream_sha256": "9dfcde805b831333ba600562659d90bc59b60a4a5a1d1a17778e4cda3e4bf5a5",
+      "adapted_sha256": "0b4b3f7dc3526b7c2127fe726c57208793260ccb36fd312e11e8b57ed3a0ba78"
+    },
+    "Data/Forever/CityPaths.lua": {
+      "upstream_sha256": "067fdb2da35910134538313fdc9137bedf548f57c0adcd03db1b81f120395000",
+      "adapted_sha256": "34f9a62ebc17f8cb1345b53aab8155f9828966ae62093d992c8b348edd65d078"
+    },
+    "Data/Forever/NodeNames_enUS.lua": {
+      "upstream_sha256": "061c33735bca4813440893a13fb495bab1337ba6c2195ce842e9779e1a7717a1",
+      "adapted_sha256": "f31f751c12df302ede94301125f63c0aa2c0ecfbdfc12563a56115e0990d10a7"
+    },
+    "Data/Forever/TownNames_enUS.lua": {
+      "upstream_sha256": "83afbd37ea7ec2c1606bc54faa53e0515a78c37216c4cb69a8c76695fd778989",
+      "adapted_sha256": "780a90e3df44cff8d83314df642d80a3bed01ea78fc0c234b121cd048cda6bf6"
+    },
+    "Data/Forever/InstanceNames_enUS.lua": {
+      "upstream_sha256": "71ed14764cc29b70fa69168bfc3e92c4255258e525a1686b7f03bb1a8500b43b",
+      "adapted_sha256": "ed09b65b008ff5f36dea0632a53e9e458a8e47423946ee941bb92673363a566b"
+    },
+    "Data/Forever/Geometry.lua": {
+      "upstream_sha256": "5452aa00652c7979d142e1178d439274a966cee0007e53beae5d64c935a07822",
+      "adapted_sha256": "3478f9d9a6202f49ca58600c2946d207272d51f1eaa51202e8c0361995754148"
+    },
+    "World.lua": {
+      "upstream_sha256": "f33572b739bab0aff0c3dc931a035e410101dba7eac997d0971726f6cbf756ee",
+      "adapted_sha256": "845c1769c14757d2adec2bdc34f727a833ee43a6eb3150342463a762578ba55c"
+    },
+    "NodeNames.lua": {
+      "upstream_sha256": "445e105e896aa09e5fa43ef479b15808648776d65ab2aaa705dda68dcf773abe",
+      "adapted_sha256": "40f121420c13730676355bc7785512b657e09a939c5e9f06a7582b075199f1c7"
+    },
+    "Hearth.lua": {
+      "upstream_sha256": "3fd1354f479213fb4ab604a18efff4f56c1dffe7d18fb36013a3c7bdb1b111ae",
+      "adapted_sha256": "da3d78f1dba1f980782ef58b2bd07f97cfaaf2a28e035597e4221d9dfbf2d989"
+    },
+    "FlightKnowledge.lua": {
+      "upstream_sha256": "ae3597a8d3a3f83c28f1217c6271b515845dde7cd28c5a71f1587a3cdb643ac6",
+      "adapted_sha256": "eadc3166d32063e85f1cd5bb10c35633a591ea684164c6baa8b56678fcc5ff94"
+    },
+    "PlayerAbilities.lua": {
+      "upstream_sha256": "36025f6160f2357f7275a2f17ac84a766e24d048a31ce586c088ab063bf5de07",
+      "adapted_sha256": "b32ee8a6eb2472b98f7604a3d812db864eb9b1ac2e35003d9eb756425026ade6"
+    },
+    "Equipment.lua": {
+      "upstream_sha256": "0faa4ff231c98c9d607ff986fc19455229ad02efd2f4ee27496c3a4e904645b2",
+      "adapted_sha256": "cfc4abea7aee8ec347a85b3be89b33fcefba642c9fd2587f3ef063bd4db85b14"
+    },
+    "MovementSpeed.lua": {
+      "upstream_sha256": "7064f7161452afe38df4f1d0eb7a846b29a3dccdd2929c6c2a01ad216d07ca77",
+      "adapted_sha256": "2c16459e30b2a220564df489d0e8aa5d8f94565fe7959da2ad46b1323caa3264"
+    },
+    "EdgeRequirements.lua": {
+      "upstream_sha256": "9889a04c0675efeee5d9a514475d5d41f2ff024baadb843f6ff27ab0c1b688dc",
+      "adapted_sha256": "4d02c48e663151e6c2a8bc2284c40c5070a200ac3eea1a64f4bc763479fd2068"
+    },
+    "TravelGraph.lua": {
+      "upstream_sha256": "2a5e6b8fc65d1a8409ddd38c459c221fe6182d59ed6a4e4452f4ee60d9f5a2d5",
+      "adapted_sha256": "441e089abcd72d9962cb38be5878b171e6a25fc3bd1d14f35912d8302dd5d372"
+    },
+    "RoadNet.lua": {
+      "upstream_sha256": "323d04d0d44d479b75f447f780337249fcf813bfeaf65b28f2c7ce194c71e197",
+      "adapted_sha256": "08a230b8fa0fd41ac087865d8eb5bcb634cbba8758978d83eda6c9992ef0fdc2"
+    },
+    "Pathfinder.lua": {
+      "upstream_sha256": "742a7b5ad1f4c31f7d17704bbbd1ca512e13624082ffcdf76060d513c22eab74",
+      "adapted_sha256": "f34de9aadf68e1c9d92f78f9415abf27144e2fd3e497a70e29a80bb531012729"
+    },
+    "Location.lua": {
+      "upstream_sha256": "55a24ad933cc2bde132c7e6b982b59968c4d1be8291d50e0238092ba9a702265",
+      "adapted_sha256": "39bf91e827035b864332e4a05e3f225b8c1ea7a3e428ae4aef67a6cb436a59b2"
+    },
+    "Journey.lua": {
+      "upstream_sha256": "93bd7dde3aeaafb6d4ed424779886cfd4ddd43584569ec9ecd295e9369745a62",
+      "adapted_sha256": "c645d4f5d64e7be135afd84f28e36e3432588e2dc2f1b69615a680478a162f39"
+    },
+    "Navigation.lua": {
+      "upstream_sha256": "62aa6e682aaff8546deeb0c7264b071a121b5a08dc46b8ec7f23b563055ec76f",
+      "adapted_sha256": "f258429fc47037a3ee1c33c3eb715e5d74032cb1943add3ffe8df70e8e00ee48"
+    }
+  }
+}

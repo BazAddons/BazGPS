@@ -27,6 +27,10 @@ function host:RegisterBlizzardSettings()
         { key = "Map", section = "worldmap", intro = "Blizzard's normal world-map window, with smooth zoom and the game's terrain detail up close. Quest and waypoint pins stay on the same map. This setting does not change the HUD minimap." },
         { key = "Integrations", section = "integrations", intro = "BazGPS works on its own. Enable an integration to use that addon's destination and replace its arrow with your chosen BazGPS displays." },
     }
+    if self.Routes then
+        table.insert(pages, 5, { key = "Routes", section = "routes",
+            intro = "Plan a trip on Forever using your character's travel options. Select a pin, quest, or named place, then follow the directions on your arrow or compass." })
+    end
     for index, page in ipairs(pages) do
         local key = "BazGPS-" .. page.key
         self:RegisterOptionsTable(key, function()

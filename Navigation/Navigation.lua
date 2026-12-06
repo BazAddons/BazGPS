@@ -137,7 +137,10 @@ end
 function addon:RefreshNavigation()
     local f = self.frame
     if not f then return end
-    if self.previewing then f.source:SetText(""); f:Show(); return end
+    if self.previewing then
+        if BazGPS.Routes then BazGPS.Routes:Stop() end
+        f.source:SetText(""); f:Show(); return
+    end
     local point = self:GetActiveWaypoint() or (self.questExplicit and self.questTarget)
     local target
     if not self.navigationMuted then
@@ -151,13 +154,15 @@ function addon:RefreshNavigation()
             target = { title = point.title, bearing = bearing, distance = distance,
                 questID = point == self.questTarget and self.questID or nil,
                 status = not bearing and "Location unavailable on this map" or nil }
+            if BazGPS.Routes then target = BazGPS.Routes:Target(point, target) end
         end
     end
+    if BazGPS.Routes and (not point or self.navigationMuted) then BazGPS.Routes:Stop() end
     self.displayTarget = target
     if not target then f:Hide(); return end
     f:Show()
     f.title:SetText(target.title or "Waypoint")
-    f.source:SetText(target.source == "zygor" and "|cffb8a58aZygor|r" or "")
+    f.source:SetText(target.routeTitle or (target.source == "zygor" and "|cffb8a58aZygor|r" or ""))
     local status = target.status
     local distance = self:ReadableNumber(target.distance)
     if not status then

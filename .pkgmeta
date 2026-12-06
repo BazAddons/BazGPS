@@ -14,6 +14,7 @@ ignore:
   - .env
   - .venv
   - tests
+  - tools
   - Media
   - README.md
   - RELEASING.md

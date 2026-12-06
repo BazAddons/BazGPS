@@ -3,9 +3,9 @@
 A self-contained waypoint arrow, compass, and smooth terrain map for World of Warcraft.
 Originally extracted from BazUI's APS module; maintained here as an independent addon.
 Supports Retail and Forever. BazUI, BazCore and TomTom are not required.
-Navigation calculations, waypoint storage and the 108-direction arrow renderer
-are owned by this addon. It points directly at a destination; it does not
-calculate routes around terrain or choose transport connections.
+Waypoint storage and the 108-direction arrow renderer are owned by this addon.
+Forever also has travel routing using an embedded adaptation of Mapzeroth's
+MIT-licensed engine and data. Retail uses direct guidance and has no Routes tab.
 
 ## Screenshots
 
@@ -40,8 +40,26 @@ over automatic quest tracking. Arrow size and position persist across reloads.
 Waypoints are stored separately for each character in `BazGPSDB`.
 
 Settings use the same embedded BazSettings renderer as BazBars, with General,
-Arrow, Compass, Map and Integrations tabs. A User Manual appears beneath BazGPS in
+Arrow, Compass, Map and Integrations tabs, plus Routes on Forever. A User Manual appears beneath BazGPS in
 Blizzard's addon settings. Both addons work independently and keep separate data.
+
+**Forever routes (012-preview):** enable **Plan travel routes** under Routes, then
+select a saved pin or quest as usual. Search for named places in the Routes tab
+to create a destination. The arrow and compass show the next instruction while
+the final destination stays saved. `/gps route` shows the itinerary and estimated
+time; `/gps reroute` recalculates from your current position.
+
+Choose whether to use known flights, boats/zeppelins/trams, world portals,
+learned teleport spells, and hearthstones. Visit flight masters to teach BazGPS
+your character's available flights. Bind at an inn to record the exact hearth
+location. Spell and item ownership, cooldowns, reagents, faction restrictions,
+and flight fares inform the plan. You perform all travel actions manually.
+This first routing build does not include every travel toy or item. Terrain
+coverage and travel times are estimates, not a guarantee of the fastest route.
+Unsupported locations fall back to direct guidance. Turn off **Plan travel routes**
+to keep direct guidance everywhere. Mapzeroth is not an installation dependency.
+
+Routing attribution and upstream revision: [Routes/Vendor/README.md](Routes/Vendor/README.md).
 
 Optional **compass line**: enable it under `/gps` > Compass, or use
 `/gps compass`. This is a thin horizontal rule with heading ticks, cardinal

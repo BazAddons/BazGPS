@@ -1,3 +1,13 @@
+# 012-preview
+
+- Added a Forever-only Routes tab with named-place search, travel preferences, and the current itinerary.
+- Adapted Mapzeroth's MIT routing engine and Forever data, with its license and attribution included. Mapzeroth does not need to be installed.
+- Saved pins and quests can now guide the arrow and compass through roads, flight masters, public transports, portals, learned teleports and hearthstones.
+- Check character capabilities, cooldowns, reagents, flight knowledge and fares; remember flights and hearth bindings per character.
+- Recalculate after destination, capability and world changes; fall back to direct guidance when routing is unavailable. Travel times and terrain coverage remain estimates.
+- Route directions are informational. Movement, casting, item use and choosing flights remain manual. A complete travel-toy/item catalog is not included yet.
+- Retail continues to use direct guidance and has no Routes tab.
+
 # 011
 
 - First standalone release for Retail and Forever.

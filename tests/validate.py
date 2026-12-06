@@ -42,6 +42,8 @@ local aps=BazGPS:GetModule('GPS')
 check(BazGPSDB==nil,'saved variables not invented during file load')
 BazGPS:Initialize()
 local settings=BazGPSDB
+-- Direct-guidance suite; dedicated route tests enable planning.
+if BazGPS.Routes then check(settings.routesEnabled==true,'Forever routes default on'); settings.routesEnabled=false end
 check(BazUI.sentinel and BazUIDB.sentinel and BazBars.sentinel,'suite and other standalone globals isolated')
 check(settings.tomtom==false and settings.zygor==false,'provider integrations opt-in')
 '''
@@ -102,8 +104,8 @@ local categories = SettingsTestInstallAPI()
 BazGPS:ShowOptions()
 local panel = BazGPS:GetSettingsCanvas("BazGPS")
 assert(panel.activeKey == "BazGPS-General")
-assert(#panel.tabStrip.tabs == 5)
-for i, label in ipairs({"General", "Arrow", "Compass", "Map", "Integrations"}) do
+assert(#panel.tabStrip.tabs == 6)
+for i, label in ipairs({"General", "Arrow", "Compass", "Map", "Routes", "Integrations"}) do
     assert(panel.tabStrip.tabs[i].Text:GetText() == label)
 end
 local function FindControl(frame, label, kind)
@@ -574,3 +576,24 @@ rt = LuaRuntime(unpack_returned_tuples=True)
 rt.execute(fixture.replace("BazGPS:Initialize()", "BazGPSDB={terrainMap=false,removeFogOfWar=true}; BazGPS:Initialize()"))
 rt.execute("assert(BazGPSDB.terrainMap==false and BazGPSDB.removeFogOfWar==true)")
 print("PASS: saved map preferences survive the new terrain default")
+
+rt = LuaRuntime(unpack_returned_tuples=True)
+rt.execute(fixture)
+rt.execute((ROOT / "tests/test_routes.lua").read_text(encoding="utf-8"))
+print("PASS: Forever route controller, cooldown/preferences, pin preservation, cancellation, shared UI and fallback")
+
+rt = LuaRuntime(unpack_returned_tuples=True)
+rt.globals().clientVersion = "12.1.5"
+rt.execute(fixture)
+rt.execute('''
+    assert(BazGPS.Routes == nil and BazGPSDB.routeData == nil)
+    assert(BazGPS:GetModule('GPS').config.commands.route == nil)
+    SettingsTestInstallAPI(); BazGPS:ShowOptions()
+    local panel = BazGPS:GetSettingsCanvas('BazGPS')
+    assert(#panel.tabStrip.tabs == 5)
+    for _, tab in ipairs(panel.tabStrip.tabs) do assert(tab.Text:GetText() ~= 'Routes') end
+''')
+print("PASS: Retail has no route engine, data, commands or Routes tab")
+
+from routes_engine import run as validate_route_engine
+validate_route_engine()

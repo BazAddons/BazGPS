@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
-BazGPS:RegisterUserGuide("BazGPS", {
+local guide = {
     title = "BazGPS",
     intro = "Waypoint navigation with an arrow, a thin compass line, or both. BazGPS works independently of BazUI, BazBars and other navigation addons.",
     pages = {
@@ -8,7 +8,7 @@ BazGPS:RegisterUserGuide("BazGPS", {
                 "Open the world map and Shift + right-click a destination to save and track it.",
                 "Open /gps settings. The Arrow and Compass tabs control each display independently.",
                 "Hold Shift to drag the arrow. For the compass, turn off Lock compass in its tab and drag with the left mouse button. Positions are saved across reloads.",
-                "BazGPS points directly toward a destination. It does not plan routes around terrain or choose transport connections.",
+                BazGPS.Routes and "On Forever, enable Plan travel routes in Routes to follow roads and transport connections. Turn it off for direct guidance." or "BazGPS points directly toward your destination on Retail.",
             } },
         } },
         { title = "Arrow", blocks = {
@@ -66,4 +66,14 @@ BazGPS:RegisterUserGuide("BazGPS", {
             { type = "note", text = "If BazUI is also loaded, disable its APS module and reload to avoid duplicate arrows and competing waypoint commands." },
         } },
     },
-})
+}
+if BazGPS.Routes then
+    table.insert(guide.pages, 3, { title = "Routes (Forever)", blocks = {
+        { type = "paragraph", text = "The Routes tab controls travel planning for saved pins and quests. The arrow and compass point along the next walking step or describe which flight, transport, portal or ability to use. Your selected pin remains the final destination." },
+        { type = "paragraph", text = "Find a place searches named locations. Select a match and click Track selected place to create a destination. Show current route or /gps route opens the itinerary. Recalculate route or /gps reroute plans again from your current position." },
+        { type = "paragraph", text = "Visit flight masters to learn this character's available connections. Unknown flights are excluded. Bind at an inn to record its exact location. Known spells, available reagents, cooldowns, faction, riding speed and flight fares are considered." },
+        { type = "paragraph", text = "Travel preferences control flights, boats/zeppelins/trams, portals, class teleports and hearthstones. Estimated loading time affects transport comparisons. Walking preference adjusts the directions along roads; transport comparisons use balanced walking estimates." },
+        { type = "note", text = "You move, cast, use items and choose flights yourself. Routes use Mapzeroth's MIT-licensed engine and Forever data; Mapzeroth does not need to be installed. Travel times are estimates, data can be incomplete, and this version does not cover every travel toy or item. Unsupported locations use direct guidance. Retail has no Routes tab." },
+    } })
+end
+BazGPS:RegisterUserGuide("BazGPS", guide)

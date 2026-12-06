@@ -133,6 +133,7 @@ function host:Initialize()
     if type(BazGPSDB.position) ~= "table" then BazGPSDB.position = nil end
     SLASH_BAZGPS1, SLASH_BAZGPS2 = "/gps", "/bazgps"
     SlashCmdList.BAZGPS = function(msg) self:Command(msg) end
+    if self.InitializeRoutes then self:InitializeRoutes() end
     config.onReady(module)
     self:InitializeMapPins()
     self:InitializeCompassQuests()
