@@ -178,7 +178,7 @@ function routes:Target(point, fallback)
     end
     local step = model.step
     local target = { title = step.text or step.name or point.title, routeTitle = point.title,
-        questID = fallback.questID, route = true }
+        questID = fallback.questID, pinIcon = fallback.pinIcon, route = true }
     if model.kind == "walk" then
         target.distance, target.angle = engine.Navigation:Pointer()
     else

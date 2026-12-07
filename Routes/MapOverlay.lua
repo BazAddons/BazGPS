@@ -309,8 +309,17 @@ function M:Attach()
     local map, sc = WorldMapFrame, WorldMapFrame.ScrollContainer
     if not sc or not sc.Child or not map.GetPinFrameLevelsManager or not sc.GetCanvasScale then return end
     self.map, self.sc = map, sc
-    map:HookScript("OnShow", function() routes.Directions:Update(M) end)
-    map:HookScript("OnHide", function() M:HideTrail(); routes.Directions:Hide() end)
+    self.events:SetShown(map:IsShown())
+    self.events:UnregisterEvent("ADDON_LOADED")
+    map:HookScript("OnShow", function()
+        M.events:Show()
+        routes.Directions:Update(M)
+    end)
+    map:HookScript("OnHide", function()
+        M.events:Hide()
+        M:HideTrail()
+        routes.Directions:Hide()
+    end)
     if map.OnMapChanged then hooksecurefunc(map,"OnMapChanged",function() M:Invalidate() end) end
 end
 

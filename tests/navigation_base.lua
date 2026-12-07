@@ -58,7 +58,15 @@ C_Map={GetMapInfo=function(id) return maps[id] end,
         local x,y=v:GetXY()
         return map==99 and 2 or 1,CreateVector2D((1-y)*1000,(1-x)*1000)
     end}
-C_SuperTrack={GetSuperTrackedQuestID=function() return tracked end}
+C_SuperTrack={GetSuperTrackedQuestID=function() return tracked end,
+    SetSuperTrackedQuestID=function(id)
+        tracked=id
+        for _, frame in ipairs(frames) do
+            if frame.events and frame.events.SUPER_TRACKING_CHANGED then
+                frame.scripts.OnEvent(frame,'SUPER_TRACKING_CHANGED')
+            end
+        end
+    end}
 C_QuestLog={GetNextWaypoint=function(id) if id==7 then return 37,.42,.65 end end,
     GetTitleForQuestID=function(id) return 'Quest '..id end}
 local settings, logs = {}, {}
@@ -82,13 +90,16 @@ check(aps.navigationReady and not aps.frame:IsShown(),'standalone initializes wi
 local p=aps:WayCommand('42.1 65.9 Test destination')
 check(p and near(p.x,.421) and p.title=='Test destination','current-zone coordinates')
 check(aps.frame:IsShown(),'standalone arrow visible')
-check(not aps.frame.mouse and not aps.frame.scripts.OnMouseUp,'normal display is click-through without click actions')
+check(not aps.frame.mouse and aps.frame.clearButton:IsShown(),'only the arrow icon captures a right-click')
+check(aps.frame.clearButton.passThroughButtons[1]=='LeftButton','ordinary left clicks pass through to the world')
+aps.frame.clearButton:Click('LeftButton')
+check(aps:GetActiveWaypoint()==p,'left click keeps navigation')
 shift=true;aps.frame.scripts.OnEvent(aps.frame,'MODIFIER_STATE_CHANGED')
-check(aps.frame.mouse,'holding Shift enables dragging')
+check(aps.frame.mouse and not aps.frame.clearButton:IsShown(),'holding Shift enables dragging')
 aps.frame.scripts.OnDragStart(aps.frame)
 check(aps.frame._apsDragging,'Shift-drag starts movement')
 shift=false;aps.frame.scripts.OnEvent(aps.frame,'MODIFIER_STATE_CHANGED')
-check(not aps.frame.mouse and not aps.frame._apsDragging,'releasing Shift ends drag and restores click-through')
+check(not aps.frame.mouse and not aps.frame._apsDragging and aps.frame.clearButton:IsShown(),'releasing Shift restores the arrow click')
 aps.frame.scripts.OnDragStart(aps.frame)
 check(not aps.frame._apsDragging,'ordinary drag cannot start movement')
 p=aps:WayCommand('/way Elwynn Forest 42.1 65.9 Wowhead destination')
@@ -113,7 +124,7 @@ check(aps:GetActiveWaypoint().title=='Home','closest selection and save-current-
 aps:UpdateArrow(.1)
 check(aps.frame.detail.text=='Arrived','arrival status')
 local oldStore=aps:WaypointStore()
-aps:ClearNavigation()
+aps.frame.clearButton:Click('RightButton')
 check(not aps.frame:IsShown() and #oldStore.points>0,'clear preserves saved waypoints')
 aps:WayCommand('50 40 North');aps:UpdateArrow(.1)
 check(aps.frame.arrow._apsCell==0,'north sprite')
@@ -140,13 +151,23 @@ check(aps:GetActiveWaypoint().title=='Alias','TomTom alias handler standalone')
 check(SLASH_TOMTOM_WAY1=='/way' and SLASH_TOMTOM_PASTE1=='/ttpaste','copied command aliases registered')
 dofile('Modules/Drawers/Widgets/QuestTracker/Waypoints.lua')
 tracked=7;drawers.QT.OnSuperTrackChanged()
-check(aps:GetActiveWaypoint().title=='Alias','background quest event preserves manual coordinates')
-aps:WaypointStore().active=nil
-aps.navigationMuted=false
+check(not aps:GetActiveWaypoint() and aps.questID==7,'a new supertracked quest replaces the active waypoint')
+aps:SelectClosest()
+check(tracked==0 and aps:GetActiveWaypoint(),'activating a saved pin clears native quest tracking')
+drawers.QT.OnSuperTrackChanged()
+check(aps:GetActiveWaypoint(),'a delayed clear event preserves the active waypoint')
+tracked=7
 drawers.QT.OnSuperTrackChanged()
 check(aps.questID==7 and aps.displayTarget.title=='Quest 7','quest tracker dispatch standalone')
 aps.navigationEvents.scripts.OnEvent(nil,'QUEST_TURNED_IN',7)
 check(aps.questID==nil,'quest completion clears selected quest')
+aps:TrackQuest(7)
+local parked=aps:AddWaypoint(37,.55,.55,'Later',false)
+check(tracked==7 and not aps:GetActiveWaypoint(),'saving a pin leaves quest guidance active')
+aps.frame.clearButton:Click('RightButton')
+aps.navigationEvents.scripts.OnEvent(nil,'SUPER_TRACKING_CHANGED')
+check(tracked==0 and not aps.questID and aps.navigationMuted and not aps.frame:IsShown(),'right-click clears native and addon quest guidance')
+check(aps:WaypointStore().points[#aps:WaypointStore().points]==parked,'clearing leaves inactive pins available')
 local uid={37,.2,.3,title='Provider target'}
 TomTom={SetCrazyArrow=function(self,u) self.uid=u;self:FireMessage('TOMTOM_ARROW_TARGET_CHANGED',u) end,
     FireMessage=function() end,GetVectorToWaypoint=function() return .3,450 end,
@@ -198,7 +219,7 @@ tracked=8
 aps.navigationEvents.scripts.OnEvent(nil,'SUPER_TRACKING_CHANGED')
 drawers.QT.OnSuperTrackChanged()
 zframe:ShowTraveling(.1,1,58);zframe:ShowText("Turn in 'Grape Manifest'",58)
-check(aps.questID==7 and aps.frame.title.text=='Quest 7','explicit quest selection survives guide and supertracking updates')
+check(aps.questID==8 and aps.frame.title.text=='Quest 8','a changed supertracked quest takes over from the previous quest')
 aps:WayCommand('50 40 Manual')
 settings.zygor=false;settings.tomtom=false;aps:ApplySettings()
 check(zframe.alpha==1 and TomTomCrazyArrow.alpha==1 and TomTomCrazyArrow.mouse,'provider displays restore when integrations disabled')

@@ -43,7 +43,10 @@ local function AssignTooltip(marker, targets)
         marker.count:SetPoint("BOTTOMRIGHT", 3, -3)
         host:StyleNavigationText(marker.count)
     end
-    if marker.count then marker.count:SetText(count > 1 and tostring(count) or "") end
+    if marker.count and marker.targetCount ~= count then
+        marker.count:SetText(count > 1 and tostring(count) or "")
+    end
+    marker.targetCount = count
 end
 
 local function MatchesQuestFilter(id, filter)
@@ -79,11 +82,28 @@ function host:RefreshCompassQuests()
     self.compassQuestVectors = .2
 end
 
-function host:LayoutCompassQuests(frame, facing, elapsed, active, activeDelta)
+local function LeftToRight(a, b)
+    if a.compassX ~= b.compassX then return a.compassX < b.compassX end
+    return tostring(a.questID or a.placeID) < tostring(b.questID or b.placeID)
+end
+
+local function MarkerX(delta, width, showOffscreen)
+    if not delta or (not showOffscreen and math.abs(delta) > PI / 2) then return end
+    return math.max(-width / 2, math.min(width / 2, delta * width / PI))
+end
+
+function host:LayoutCompassQuests(frame, facing, elapsed, active, activeDelta, activePoint)
     local primary = {}
-    if active then
+    local width = frame:GetWidth()
+    local showOffscreen = addon:GetSetting("compassOffscreenMarkers")
+    local primaryX = MarkerX(activeDelta, width, showOffscreen)
+    frame.marker:SetShown(primaryX ~= nil)
+    if primaryX then
+        frame.marker:ClearAllPoints()
+        frame.marker:SetPoint("CENTER", frame, "CENTER", primaryX, 0)
+        frame.marker:SetAlpha(math.abs(activeDelta) > PI / 2 and .55 or 1)
         primary[1] = { title = active.routeTitle or active.title, questID = active.questID, corpse = active.corpse,
-            point = not active.corpse and (addon:GetActiveWaypoint() or addon.questTarget) or nil,
+            point = activePoint,
             distance = addon:ReadableNumber(active.distance), selected = true,
             behind = activeDelta and math.abs(activeDelta) > PI / 2 }
     end
@@ -95,72 +115,67 @@ function host:LayoutCompassQuests(frame, facing, elapsed, active, activeDelta)
         self:RefreshCompassQuests()
     end
     self.compassQuestVectors = (self.compassQuestVectors or .2) + elapsed
-    if showQuests and self.compassQuestVectors >= .2 then
+    if showQuests and self.compassQuestVectors >= .2 and self.compassQuestPoints and #self.compassQuestPoints > 0 then
         self.compassQuestVectors = 0
-        for _, point in ipairs(self.compassQuestPoints or {}) do
-            local ok, bearing, distance = pcall(addon.VectorToPoint, addon, point)
-            point.bearing = ok and addon:ReadableNumber(bearing) or nil
-            point.distance = ok and addon:ReadableNumber(distance) or nil
+        local located, instance, north, west = pcall(addon.PlayerWorldPosition, addon)
+        for _, point in ipairs(self.compassQuestPoints) do
+            point.bearing, point.distance = addon:VectorFromPosition(point, located and instance, north, west)
         end
     end
-    local width = frame:GetWidth()
-    local function X(delta) return math.max(-width / 2, math.min(width / 2, delta * width / PI)) end
-    local primaryX = activeDelta and X(activeDelta)
     local entries = {}
-    local targets = {}
-    if showQuests then
-        local range = self:GetCompassRange()
-        for _, point in ipairs(self.compassQuestPoints or {}) do
-            if point.distance and point.distance <= range then targets[#targets + 1] = point end
-        end
-    end
-    for _, point in ipairs(self:GetCompassPlaces(elapsed)) do targets[#targets + 1] = point end
     -- Scans replace point tables and clustering recycles buttons. Keep motion
     -- with the destination across both, and drop it when it leaves the line.
     local previousMotions = frame.targetMotions or {}
     local motions = {}
     frame.targetMotions = motions
-    for _, point in ipairs(targets) do
+    local function Place(point)
         if point.bearing and (not point.questID or not active or point.questID ~= active.questID) then
             local id = point.questID or point.placeID
             local motion = previousMotions[id] or {}
             motions[id] = motion
             local bearing = self:CompassBearing(motion, point.bearing, elapsed, .2)
             local delta = self:CompassOffset(bearing, facing)
-            local x = X(delta)
+            local x = MarkerX(delta, width, showOffscreen)
+            if not x then return end
             point.behind = math.abs(delta) > PI / 2
             if primaryX and math.abs(x - primaryX) < 26 then
                 primary[#primary + 1] = point
-            else entries[#entries + 1] = { x = x, target = point } end
+            else
+                point.compassX = x
+                entries[#entries + 1] = point
+            end
         end
     end
+    if showQuests then
+        local range = self:GetCompassRange()
+        for _, point in ipairs(self.compassQuestPoints or {}) do
+            if point.distance and point.distance <= range then Place(point) end
+        end
+    end
+    for _, point in ipairs(self:GetCompassPlaces(elapsed)) do Place(point) end
     AssignTooltip(frame.marker, primary)
-    table.sort(entries, function(a, b)
-        if a.x == b.x then return tostring(a.target.questID or a.target.placeID) < tostring(b.target.questID or b.target.placeID) end
-        return a.x < b.x
-    end)
+    table.sort(entries, LeftToRight)
     -- Cluster overlapping bearings. The badge and tooltip expose every
     -- quest in that direction instead of hiding icons beneath one another.
-    local groups = {}
-    for _, entry in ipairs(entries) do
-        local group = groups[#groups]
-        if not group or entry.x - group.x >= 26 then
-            group = { x = entry.x, target = entry.target, targets = {} }
-            groups[#groups + 1] = group
-        end
-        group.targets[#group.targets + 1] = entry.target
-    end
-    for index, group in ipairs(groups) do
-        local marker = frame.questMarkers[index]
-        if not marker then marker = self:CreateCompassMarker(frame); frame.questMarkers[index] = marker end
-        self:UpdateCompassMarker(marker, group.target, elapsed)
+    local used, i = 0, 1
+    while i <= #entries do
+        local first = entries[i]
+        local targets = {}
+        repeat
+            targets[#targets + 1] = entries[i]
+            i = i + 1
+        until not entries[i] or entries[i].compassX - first.compassX >= 26
+        used = used + 1
+        local marker = frame.questMarkers[used]
+        if not marker then marker = self:CreateCompassMarker(frame); frame.questMarkers[used] = marker end
+        self:UpdateCompassMarker(marker, first, elapsed)
         marker:ClearAllPoints()
-        marker:SetPoint("CENTER", frame, "CENTER", group.x, 0)
-        marker:SetAlpha(group.target.behind and .55 or .9)
+        marker:SetPoint("CENTER", frame, "CENTER", first.compassX, 0)
+        marker:SetAlpha(first.behind and .55 or .9)
         marker:Show()
-        AssignTooltip(marker, group.targets)
+        AssignTooltip(marker, targets)
     end
-    for index = #groups + 1, #frame.questMarkers do frame.questMarkers[index]:Hide() end
+    for index = used + 1, #frame.questMarkers do frame.questMarkers[index]:Hide() end
 end
 
 function host:InitializeCompassQuests()

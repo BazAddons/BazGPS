@@ -20,14 +20,7 @@ function M.Smooth(value, lo, hi)
     return t * t * (3 - 2 * t)
 end
 
-local function World(mapID, u, v)
-    local ok, instance, point = pcall(C_Map.GetWorldPosFromMapPos, mapID, CreateVector2D(u, v))
-    instance = M.Number(instance)
-    if not ok or not instance or not point or (issecretvalue and issecretvalue(point)) then return end
-    local read, north, west = pcall(point.GetXY, point)
-    north, west = M.Number(north), M.Number(west)
-    if read and north and west then return instance, north, west end
-end
+local World = addon.WorldCoordinates
 
 local function Region(mapID, left, right, top, bottom)
     local instance, north, west = World(mapID, 0, 0)

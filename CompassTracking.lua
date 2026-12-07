@@ -57,10 +57,19 @@ for index, service in ipairs(services) do
     local entry = Option(key, service[2], 27 + index, false, "Show nearby " .. service[2]:lower() .. " on the compass.")
     private.CompassServiceTypes[service[1]] = { key = key, label = service[3] }
     serviceOptions[#serviceOptions + 1] = entry
+    if service[1] == "profession" then
+        serviceOptions[#serviceOptions + 1] = Option("compassMyProfessionsOnly", "Only my professions",
+            entry.order + .1, true, "Show trainers for professions this character has learned, including secondary professions.", nil, entry)
+    elseif service[1] == "class" then
+        serviceOptions[#serviceOptions + 1] = Option("compassMyClassOnly", "Only my class",
+            entry.order + .1, true, "Show trainers for this character's class.", nil, entry)
+    end
 end
 local guards = Option("compassServices", "Guard directions", 40, false, "Remember and show locations you ask city guards about.")
 local dungeons = Option("compassDungeons", "Dungeon entrances", 25, false, "Show nearby dungeon and raid entrances.")
 local pins = Option("compassSavedPins", "Saved waypoints", 26, false, "Show your other saved waypoints within the tracking range.")
+local offscreen = Option("compassOffscreenMarkers", "Show off-screen markers", 18, false,
+    "Group destinations outside the compass view at its left and right ends.")
 
 -- The old Town services checkbox included these map POIs under one switch.
 function host:UpgradeCompassTracking(db)
@@ -112,6 +121,12 @@ function host:CreateCompassTrackingButton(frame)
     if not (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)) then atlas = "ui-hud-minimap-tracking-up" end
     icon:SetAtlas(atlas)
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    local function ResetFade()
+        button:SetAlpha(0)
+        button:EnableMouse(false)
+    end
+    button:SetScript("OnHide", ResetFade)
+    ResetFade()
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
         GameTooltip:SetText("Compass tracking")
@@ -132,6 +147,7 @@ function host:CreateCompassTrackingButton(frame)
             Checkbox(root, dungeons)
             Checkbox(root, pins)
             root:CreateDivider()
+            Checkbox(root, offscreen)
             local range = root:CreateButton(("Tracking range (%d yd)"):format(host:GetCompassRange()))
             for _, yards in ipairs({ 100, 500, 1000, 2000, 5000, 10000 }) do
                 range:CreateRadio(yards .. " yd", function() return host:GetCompassRange() == yards end,
@@ -140,4 +156,16 @@ function host:CreateCompassTrackingButton(frame)
         end)
     end)
     frame.trackingButton = button
+end
+
+function host:UpdateCompassTrackingButton(frame, elapsed)
+    local button = frame.trackingButton
+    local hovered = frame:IsMouseOver() or button:IsMouseOver()
+    if button:IsMouseEnabled() ~= hovered then button:EnableMouse(hovered) end
+    local alpha = button:GetAlpha()
+    if hovered and alpha < 1 then
+        button:SetAlpha(math.min(1, alpha + elapsed / .15))
+    elseif not hovered and alpha > 0 then
+        button:SetAlpha(math.max(0, alpha - elapsed / .20))
+    end
 end

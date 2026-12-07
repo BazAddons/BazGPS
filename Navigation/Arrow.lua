@@ -37,6 +37,27 @@ function addon:CreateNavigationFrame()
         pos and pos.x or 0, pos and pos.y or -160)
     frame:SetMovable(true)
     frame:EnableMouse(false)
+    local clear = CreateFrame("Button", nil, frame)
+    frame.clearButton = clear
+    clear:SetPoint("CENTER")
+    clear:RegisterForClicks("RightButtonUp")
+    if clear.SetPassThroughButtons then
+        local function PassOtherClicks()
+            clear:SetPassThroughButtons("LeftButton", "MiddleButton", "Button4", "Button5")
+        end
+        if InCombatLockdown() then
+            clear:RegisterEvent("PLAYER_REGEN_ENABLED")
+            clear:SetScript("OnEvent", function(f)
+                f:UnregisterEvent("PLAYER_REGEN_ENABLED")
+                PassOtherClicks()
+            end)
+        else
+            PassOtherClicks()
+        end
+    end
+    clear:SetScript("OnClick", function(_, button)
+        if button == "RightButton" and not addon.previewing and addon.displayTarget then addon:ClearNavigation() end
+    end)
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", function(f)
         if not IsShiftKeyDown() then return end
@@ -51,10 +72,13 @@ function addon:CreateNavigationFrame()
         addon:SetSetting("position", { point = point, x = x, y = y })
     end
     local function UpdateMouse(f)
-        local shift = addon:GetSetting("showArrow") ~= false and f:IsShown() and IsShiftKeyDown()
+        local visible = addon:GetSetting("showArrow") ~= false and f:IsShown()
+        local shift = visible and IsShiftKeyDown()
         if not shift then StopDragging(f) end
         f:EnableMouse(shift)
+        clear:SetShown(visible and not shift)
     end
+    frame.UpdateMouse = UpdateMouse
     frame:SetScript("OnDragStop", StopDragging)
     frame:RegisterEvent("MODIFIER_STATE_CHANGED")
     frame:SetScript("OnEvent", UpdateMouse)
@@ -90,6 +114,7 @@ function addon:ResizeArrow()
     local size = self:ArrowSize()
     f:SetSize(size, size * .78)
     f.arrow:SetSize(size, size)
+    f.clearButton:SetSize(size * .65, size * .55)
     f.textAnchor:ClearAllPoints()
     f.textAnchor:SetPoint("BOTTOM", f, "CENTER", 0, -size * .27 - 10)
 end

@@ -45,7 +45,7 @@ Settings use the same embedded BazSettings renderer as BazBars, with General,
 Arrow, Compass, Map and Integrations tabs, plus Routes on Forever. A User Manual appears beneath BazGPS in
 Blizzard's addon settings. Both addons work independently and keep separate data.
 
-**Forever routes (012-preview):** enable **Plan travel routes** under Routes, then
+**Forever routes.** Enable **Plan travel routes** under Routes, then
 select a saved pin or quest as usual. Search for named places in the Routes tab
 to create a destination. The arrow and compass show the next instruction while
 the final destination stays saved. `/gps route` shows the itinerary and estimated
@@ -53,7 +53,7 @@ time; `/gps reroute` recalculates from your current position.
 
 Click a compass marker to navigate to it. Numbered groups open a destination
 picker, so you can select any quest or place in that direction. Quest clicks
-take priority over automatic tracking; repeated place clicks reuse the saved pin.
+select that quest for native supertracking. Repeated place clicks reuse the saved pin.
 Markers stay clickable while the compass is locked; the line between them is
 click-through. On Retail these clicks use direct guidance.
 
@@ -157,11 +157,12 @@ Visibility changes requested during combat wait until combat ends.
 back to the minimap button on clients without the compartment. `/gps` remains
 available with the launcher off or the minimap cluster hidden.
 
-On the world map, **Shift + right-click** to save a pin and immediately track
-it with the arrow. Left-click any saved BazGPS pin to track it again.
-Right-click a pin for Track, Stop tracking, Rename and Remove options;
-Shift + right-click that pin to remove it directly. Renaming updates the
-tooltip, arrow title and saved destination. Pins follow map zoom and pan, appear
+On the world map, **Shift + right-click** to name a pin and choose its icon.
+**Save pin** keeps the current destination. **Save & track** switches guidance
+to the new pin and clears the supertracked quest. Supertracking a new quest
+switches guidance back to the quest. Right-click the arrow to stop guidance.
+Left-click any saved pin to track it again, or right-click it to edit its name
+and icon. Shift + right-click a saved pin to remove it. Pins follow map zoom and pan, appear
 on their zone and compatible parent maps, and persist across reloads. Normal
 right-click on empty map space still zooms out. Disable map pins in `/gps` settings if desired.
 

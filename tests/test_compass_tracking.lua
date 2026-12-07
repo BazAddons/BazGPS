@@ -15,6 +15,12 @@ C_Spell = { GetSpellInfo = function(spell)
 end }
 UnitFactionGroup = function() return faction end
 UnitClass = function() return "Mage", "MAGE" end
+local miningLearned = true
+GetProfessions = function() return nil, miningLearned and 2 or nil, nil, nil, 5 end
+GetProfessionInfo = function(index)
+    if index == 2 then return "Bergbau", nil, 1, 75, nil, nil, 186 end
+    if index == 5 then return "Cooking", nil, 1, 75, nil, nil, 185 end
+end
 Enum = { UIMapType = {Continent = 2}, FlightPathFaction = { Neutral = 0, Horde = 1, Alliance = 2 } }
 GetPlayerFacing = function() return 0 end
 C_TaxiMap = { GetTaxiNodesForMap = function()
@@ -56,6 +62,26 @@ local function Menu()
     return root
 end
 local menu = Menu()
+local glass = frame.trackingButton
+local overLine, overGlass = false, false
+frame.IsMouseOver = function() return overLine end
+glass.IsMouseOver = function() return overGlass end
+assert(glass:GetAlpha() == 0 and not glass:IsMouseEnabled() and not frame:IsMouseEnabled())
+overLine = true
+host:UpdateCompass(.06)
+assert(glass:GetAlpha() > 0 and glass:GetAlpha() < 1 and glass:IsMouseEnabled())
+overLine, overGlass = false, true
+host:UpdateCompass(.2)
+assert(glass:GetAlpha() == 1 and not frame:IsMouseEnabled())
+overGlass = false
+host:UpdateCompass(.08)
+assert(glass:GetAlpha() > 0 and glass:GetAlpha() < 1 and not glass:IsMouseEnabled())
+host:UpdateCompass(.2)
+assert(glass:GetAlpha() == 0)
+
+assert(not menu["Show off-screen markers"].checked())
+menu["Show off-screen markers"].click()
+assert(settings.compassOffscreenMarkers.get())
 assert(menu["Flight paths"].Off.checked())
 menu["Flight paths"]["Unlearned only"].click()
 assert(gps:GetSetting("compassFlights") and Find("flight","Unlearned"))
@@ -65,6 +91,7 @@ assert(menu["Flight paths"]["All flight masters"].checked() and Find("flight","T
 menu["Tracking range (2000 yd)"]["100 yd"].click()
 assert(host:GetCompassRange() == 100)
 local services = menu["Town services"]
+assert(services["Only my class"].checked() and services["Only my professions"].checked())
 services.Mailboxes.click(); services["Repair vendors"].click(); services["Profession trainers"].click()
 assert(not Find("mailbox")) -- Thelsamar mailbox is just outside 100 yards.
 Set("compassPlaceRange", 500)
@@ -119,6 +146,48 @@ if clientVersion == "1.60.1" then
 else
     assert(not Find("profession") and not Find("mailbox") and not Find("repair"))
 end
+
+-- Walk the same native POI collection path on Forever and Retail. Both
+-- scope switches are independent of the trainer categories and one another.
+LOCALIZED_CLASS_NAMES_MALE.WARRIOR = "Warrior"
+local native = {
+    {"Native mage", "poi-classtrainer-mage"}, {"Native warrior", "poi-classtrainer-warrior"},
+    {"Native miner", "poi-profession-mining"}, {"Cooking Trainer", "poi-profession"},
+    {"Native tailor", "poi-profession-tailoring"}, {"Unknown trainer", "poi-profession"},
+}
+C_AreaPoiInfo = {
+    GetAreaPOIForMap=function() return {1,2,3,4,5,6} end,
+    GetAreaPOIInfo=function(_, id) return {name=native[id][1], atlasName=native[id][2],
+        position=CreateVector2D(px,py)} end,
+}
+Set("compassService_class", true)
+assert(Find("class","Native mage") and not Find("class","Native warrior"))
+assert(Find("profession","Native miner") and Find("profession","Cooking Trainer"))
+assert(not Find("profession","Native tailor") and not Find("profession","Unknown trainer"))
+services["Only my class"].click()
+assert(Find("class","Native warrior") and not Find("profession","Native tailor"))
+if clientVersion == "1.60.1" then
+    map,px,py=1453,.5,.86
+    Set("compassPlaceRange",5000)
+    local otherClass
+    for _, point in ipairs(host:GetCompassPlaces(.25)) do
+        if point.placeKind=="class" and point.classToken~="MAGE" and not point.placeID:find("poi:",1,true) then otherClass=point end
+    end
+    assert(otherClass, "all classes includes the directory's other class trainers")
+    map,px,py=1432,.339,.509
+    Set("compassPlaceRange",500)
+end
+Set("compassMyClassOnly", true)
+services["Only my professions"].click()
+assert(Find("profession","Native tailor") and Find("profession","Unknown trainer") and not Find("class","Native warrior"))
+Set("compassMyProfessionsOnly", true)
+miningLearned = false
+host.compassPlaceEvents:GetScript("OnEvent")(host.compassPlaceEvents, "SKILL_LINES_CHANGED")
+assert(not Find("profession","Native miner") and Find("profession","Cooking Trainer"))
+GetProfessions=function() end
+host.compassPlaceDirty=true
+assert(not Find("profession") and Find("class","Native mage"))
+C_AreaPoiInfo=nil
 local pinned = gps:AddWaypoint(map, .34, .51, "Meet here", false)
 menu["Saved waypoints"].click()
 local marker = assert(Find("waypoint","Meet here"))
@@ -176,3 +245,64 @@ id, bearing = "north", 2*math.pi - .05
 Position(.01)
 bearing = .05
 assert(math.abs(Position(.1)) < .001)
+
+-- A whole quest log shares one player position sample, even when a
+-- destination's map projection fails. The next pass retries it.
+local ids = {}
+for i=1,25 do ids[i]=i end
+gps.GetCompassQuestIDs = function() return ids end
+gps.ResolveQuestWaypoint = function(_, i) return map, .34+i/1000, .51 end
+host.GetCompassPlaces = function() return {} end
+Set("compassShowQuests", true)
+local samples, unavailable = 0, true
+local position, project = C_Map.GetPlayerMapPosition, C_Map.GetWorldPosFromMapPos
+C_Map.GetPlayerMapPosition = function(...)
+    samples = samples+1
+    return position(...)
+end
+C_Map.GetWorldPosFromMapPos = function(id, pos)
+    if unavailable and pos:GetXY() > .3645 then error("unavailable map point") end
+    return project(id, pos)
+end
+host:LayoutCompassQuests(frame, 0, .25)
+assert(samples == 1 and #host.compassQuestPoints == 25)
+assert(host.compassQuestPoints[24].bearing and not host.compassQuestPoints[25].bearing)
+unavailable = false
+host:LayoutCompassQuests(frame, 0, .25)
+assert(samples == 2 and host.compassQuestPoints[25].bearing)
+C_Map.GetPlayerMapPosition, C_Map.GetWorldPosFromMapPos = position, project
+
+local north, anchors = frame.ticks[1], 0
+local anchor = north.SetPoint
+north.SetPoint = function(...) anchors = anchors+1; anchor(...) end
+GetPlayerFacing = function() return .1 end
+host:UpdateCompass(0)
+for i=1,60 do host:UpdateCompass(1/60) end
+assert(anchors == 1, "steady headings retain their existing tick anchors")
+frame:SetWidth(frame:GetWidth()+20)
+host:UpdateCompass(0)
+GetPlayerFacing = function() return .2 end
+host:UpdateCompass(0)
+assert(anchors == 3, "resizing and turning both reposition the ticks")
+
+-- A visible pin near the end must not inherit the badge count of hidden neighbors.
+Set("compassShowQuests", false)
+local points = {}
+for i, degrees in ipairs({89, 95, 100, -95, -100}) do
+    points[i] = {placeID=i, placeKind="bank", title=tostring(i), bearing=math.rad(degrees)}
+end
+host.GetCompassPlaces = function() return points end
+local function Layout(facing)
+    host:LayoutCompassQuests(frame, facing, 0, {title="Active pin"}, host:CompassOffset(math.rad(96), facing))
+end
+Set("compassOffscreenMarkers", false)
+Layout(0)
+assert(not frame.marker:IsShown() and #frame.marker.tooltipTargets == 0)
+assert(frame.questMarkers[1].target == points[1] and #frame.questMarkers[1].tooltipTargets == 1)
+assert(not frame.questMarkers[2] or not frame.questMarkers[2]:IsShown())
+Layout(math.rad(90))
+assert(frame.marker:IsShown() and #frame.marker.tooltipTargets >= 2)
+Set("compassOffscreenMarkers", true)
+Layout(0)
+assert(frame.marker:IsShown() and #frame.marker.tooltipTargets == 4)
+assert(#frame.questMarkers[1].tooltipTargets == 2)

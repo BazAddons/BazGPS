@@ -80,8 +80,10 @@ routes.plan=plan
 routes.model={index=1,total=5,step=plan.steps[1],remaining=600}
 BazGPSDB.routesEnabled=true
 assert(BazGPSDB.routesMap and BazGPSDB.routesMapAnimate and M.events)
+assert(M.events.events.ADDON_LOADED, 'wait for the native map to load')
 combat=true; M:Tick(.05); assert(not M.frame, 'late creation waits out combat')
 combat=false; M:Tick(.05)
+assert(not M.events.events.ADDON_LOADED, 'the overlay only attaches once')
 assert(M.frame:IsShown() and D.frame:IsShown() and M.frame.alpha==.9)
 assert(M.usedLines>0 and M.usedBadges>0 and #M.pieces==3, 'walking and flights, but no cross-continent chord or portal line')
 assert(D.title:GetText()=='Lakeshire' and D.summary:GetText()=='~10m 00s')
@@ -252,8 +254,10 @@ for _, expanded in ipairs({true,false}) do
     D:SetExpanded(expanded)
     for opening=1,6 do
         map:Hide(); assert(not D.frame:IsShown() and not D.toggle:IsShown())
+        assert(not M.events:IsShown(), 'the world map stops polling while closed')
         scale=nil
         map:Show()
+        assert(M.events:IsShown(), 'opening the map resumes overlay updates')
         map:OnMapChanged()
         M:Tick(.05)
         assert(D.clip:IsShown() and D.toggle:IsShown() and D.frame:IsShown()==expanded,

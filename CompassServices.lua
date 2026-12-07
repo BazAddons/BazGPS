@@ -47,13 +47,13 @@ function host:CollectCompassServices(maps, enabled, faction, add)
         end
         for _, entry in ipairs(routesByMap and routesByMap[map] or {}) do
             local node, kind = entry.node, entry.kind
-            local classAllowed = (kind ~= "class" or node.trainer == class)
-                and (node.trainer ~= "PET" or class == "HUNTER") and (node.trainer ~= "DEMON" or class == "WARLOCK")
+            local classAllowed = (node.trainer ~= "PET" or class == "HUNTER") and (node.trainer ~= "DEMON" or class == "WARLOCK")
             if enabled[kind] and classAllowed and HasAccess(engine, node, faction) then
                 local name = engine:GetNodeName(node.id)
                 if name then
                     add(map, { name = name, position = CreateVector2D(node.x, node.y),
-                        classToken = kind == "class" and node.trainer or nil }, kind, node.id, true)
+                        classToken = kind == "class" and node.trainer or nil,
+                        professionToken = kind == "profession" and node.trainer or nil }, kind, node.id, true)
                 end
             end
         end
@@ -91,4 +91,65 @@ function host:CompassTrainerClass(title, atlas)
         end
     end
     return best
+end
+
+-- Base skill lines identify professions across locales. Native trainer pins
+-- can use the localized profession name in their title or the English name in their atlas.
+local professionNames = {
+    [171]="Alchemy", [164]="Blacksmithing", [185]="Cooking", [333]="Enchanting",
+    [202]="Engineering", [129]="First Aid", [356]="Fishing", [182]="Herbalism",
+    [165]="Leatherworking", [186]="Mining", [393]="Skinning", [197]="Tailoring",
+    [755]="Jewelcrafting", [773]="Inscription", [794]="Archaeology",
+}
+
+local function NameKey(value)
+    return value:lower():gsub("[%s%p]+", "")
+end
+
+local function LearnedProfessions()
+    local learned = {}
+    local function Record(name, skillLine)
+        if name and name ~= "" then learned[NameKey(name)] = true end
+        if professionNames[skillLine] then learned[NameKey(professionNames[skillLine])] = true end
+    end
+    if GetProfessions and GetProfessionInfo then
+        -- Empty primary slots can precede learned secondary professions.
+        for _, index in pairs({GetProfessions()}) do
+            local name, _, _, _, _, _, skillLine = GetProfessionInfo(index)
+            Record(name, skillLine)
+        end
+    elseif C_SkillInfo and C_SkillInfo.GetNumSkillLines and C_SkillInfo.GetSkillLineInfo then
+        for index = 1, C_SkillInfo.GetNumSkillLines() or 0 do
+            local skill = C_SkillInfo.GetSkillLineInfo(index)
+            if skill and not skill.isHeader and professionNames[skill.skillID] then Record(skill.name, skill.skillID) end
+        end
+    end
+    return learned
+end
+
+local function KnowsProfession(learned, point)
+    if point.professionToken then return learned[NameKey(point.professionToken)] end
+    local title, atlas = NameKey(point.title), NameKey(point.atlas or "")
+    local description = point.trainerDescription and NameKey(point.trainerDescription)
+    for name in pairs(learned) do
+        if title:find(name, 1, true) or atlas:find(name, 1, true)
+            or (description and description:find(name, 1, true)) then return true end
+    end
+end
+
+function host:FilterCompassTrainers(points, ownClass, ownProfessions)
+    if not ownClass and not ownProfessions then return points end
+    local class = ownClass and select(2, UnitClass("player"))
+    local learned = ownProfessions and LearnedProfessions()
+    local filtered = {}
+    for _, point in ipairs(points) do
+        local keep = true
+        if ownClass and point.placeKind == "class" then
+            keep = class and point.classToken == class
+        elseif ownProfessions and point.placeKind == "profession" then
+            keep = KnowsProfession(learned, point)
+        end
+        if keep then filtered[#filtered + 1] = point end
+    end
+    return filtered
 end

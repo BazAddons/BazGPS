@@ -19,7 +19,22 @@ function addon:CurrentPosition()
     end
 end
 
-function addon:AddWaypoint(map, x, y, title, activate)
+local function SetNativeQuest(id)
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID
+        and (C_SuperTrack.GetSuperTrackedQuestID() or 0) ~= id then
+        C_SuperTrack.SetSuperTrackedQuestID(id)
+    end
+end
+
+function addon:ActivateWaypoint(point)
+    self:WaypointStore().active = point.id
+    self.questID, self.questTarget, self.questExplicit = nil, nil, nil
+    self.navigationMuted, self.previewing = false, false
+    SetNativeQuest(0)
+    self:RefreshNavigation()
+end
+
+function addon:AddWaypoint(map, x, y, title, activate, icon)
     if not (tonumber(map) and C_Map.GetMapInfo(map) and ValidNumber(x) and ValidNumber(y)
         and x >= 0 and x <= 1 and y >= 0 and y <= 1) then
         self:Print("A waypoint needs a valid map and coordinates between 0 and 100.")
@@ -28,19 +43,19 @@ function addon:AddWaypoint(map, x, y, title, activate)
     local store = self:WaypointStore()
     local id = store.nextID
     store.nextID = id + 1
-    local point = { id = id, map = map, x = x, y = y, title = title and title ~= "" and title or "Waypoint" }
+    local point = { id = id, map = map, x = x, y = y, title = title and title ~= "" and title or "Waypoint", icon = icon }
     store.points[#store.points + 1] = point
     if activate ~= false then
-        store.active = id
-        self.questID, self.questTarget, self.navigationMuted, self.previewing = nil, nil, false, false
-        self.questExplicit = nil
+        self:ActivateWaypoint(point)
+    else
+        self:RefreshNavigation()
     end
-    self:RefreshNavigation()
     return point
 end
 
 function addon:GetActiveWaypoint()
     local store = self:WaypointStore()
+    if not store.active then return end
     for _, p in ipairs(store.points) do if p.id == store.active then return p end end
 end
 
@@ -60,34 +75,47 @@ function addon:ClearNavigation(remove)
     self.questID, self.questTarget, self.previewing = nil, nil, false
     self.questExplicit = nil
     self.navigationMuted = true
+    SetNativeQuest(0)
     self:RefreshNavigation()
 end
 
-function addon:VectorToPoint(point)
-    local map, x, y = self:CurrentPosition()
-    if not map then return end
-    local instance, origin = C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y))
-    local destInstance, destination = C_Map.GetWorldPosFromMapPos(point.map, CreateVector2D(point.x, point.y))
-    if not origin or not destination or instance ~= destInstance then return end
-    -- C_Map world coordinates are north and west; facing is zero north.
-    local north, west = origin:GetXY()
-    local destNorth, destWest = destination:GetXY()
-    if not (ValidNumber(north) and ValidNumber(west) and ValidNumber(destNorth) and ValidNumber(destWest)) then return end
+-- Blizzard world coordinates use north and west, in yards on one instance.
+function addon.WorldCoordinates(map, x, y)
+    if not map or not C_Map or not C_Map.GetWorldPosFromMapPos then return end
+    local ok, instance, point = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+    if not ok or not ValidNumber(instance) or (issecretvalue and issecretvalue(point)) or not point then return end
+    local read, north, west = pcall(point.GetXY, point)
+    if read and ValidNumber(north) and ValidNumber(west) then return instance, north, west end
+end
+
+function addon:PlayerWorldPosition()
+    return self.WorldCoordinates(self:CurrentPosition())
+end
+
+function addon:VectorFromPosition(point, instance, north, west)
+    if not instance then return end
+    local destInstance, destNorth, destWest = self.WorldCoordinates(point.map, point.x, point.y)
+    if destInstance ~= instance then return end
     local dx, dy = destNorth - north, destWest - west
     return math.atan2(dy, dx), math.sqrt(dx * dx + dy * dy)
 end
 
+function addon:VectorToPoint(point)
+    return self:VectorFromPosition(point, self:PlayerWorldPosition())
+end
+
 function addon:SelectClosest()
     local closest, distance
-    for _, point in ipairs(self:WaypointStore().points) do
-        local _, d = self:VectorToPoint(point)
-        if d and (not distance or d < distance) then closest, distance = point, d end
+    local points = self:WaypointStore().points
+    if #points > 0 then
+        local instance, north, west = self:PlayerWorldPosition()
+        for _, point in ipairs(points) do
+            local _, d = self:VectorFromPosition(point, instance, north, west)
+            if d and (not distance or d < distance) then closest, distance = point, d end
+        end
     end
     if not closest then self:Print("No saved waypoint is reachable on this continent."); return end
-    self:WaypointStore().active = closest.id
-    self.questID, self.questTarget, self.navigationMuted, self.previewing = nil, nil, false, false
-    self.questExplicit = nil
-    self:RefreshNavigation()
+    self:ActivateWaypoint(closest)
 end
 
 function addon:SaveCurrentPosition(title)
@@ -116,15 +144,17 @@ function addon:TrackQuest(questID, explicit)
     self.questTarget = nil
     self:WaypointStore().active = nil
     self.navigationMuted, self.previewing = false, false
+    if explicit ~= false then SetNativeQuest(self.questID or 0) end
     self:UpdateQuestTarget()
     self:RefreshNavigation()
 end
 
 function addon:FollowSuperTrackedQuest(questID)
-    -- Automatic selection changes from the game or guide cannot replace an
-    -- explicit quest-circle click or a coordinate command.
-    if self:GetActiveWaypoint() or self.questExplicit or self.navigationMuted then return end
-    self:TrackQuest(questID, false)
+    questID = questID and questID > 0 and questID or nil
+    -- SUPER_TRACKING_CHANGED also fires for non-quest targets and for our own writes.
+    if questID == self.questID then return end
+    local replacing = self.questExplicit or self:WaypointStore().active or self.navigationMuted
+    self:TrackQuest(questID, not not replacing)
 end
 
 function addon:UpdateQuestTarget()
@@ -153,7 +183,7 @@ function addon:RefreshNavigation()
         if point then
             local bearing, distance
             if point.map then bearing, distance = self:VectorToPoint(point) end
-            target = { title = point.title, bearing = bearing, distance = distance,
+            target = { title = point.title, bearing = bearing, distance = distance, pinIcon = point.icon,
                 questID = point == self.questTarget and self.questID or nil,
                 status = not bearing and "Location unavailable on this map" or nil }
             if BazGPS.Routes then target = BazGPS.Routes:Target(point, target) end
@@ -177,13 +207,17 @@ function addon:InitializeNavigation()
     end
     events:SetScript("OnEvent", function(_, event, id)
         if event == "SUPER_TRACKING_CHANGED" then
-            local q = C_SuperTrack.GetSuperTrackedQuestID()
-            self:FollowSuperTrackedQuest(q)
+            if C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID then
+                self:FollowSuperTrackedQuest(C_SuperTrack.GetSuperTrackedQuestID())
+            end
         elseif (event == "QUEST_TURNED_IN" or event == "QUEST_REMOVED") and id == self.questID then
             self:TrackQuest(nil)
         else self:UpdateQuestTarget() end
     end)
-    local quest = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID()
-    if not self:GetActiveWaypoint() and quest and quest > 0 then self:TrackQuest(quest, false) end
+    if self:GetActiveWaypoint() then
+        SetNativeQuest(0)
+    elseif C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID then
+        self:FollowSuperTrackedQuest(C_SuperTrack.GetSuperTrackedQuestID())
+    end
     self:RefreshNavigation()
 end

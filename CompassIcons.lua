@@ -40,7 +40,8 @@ function host:UpdateCompassMarker(marker, target, elapsed)
     local questID = target and addon:ReadableNumber(target.questID)
     local placeKind = target and target.placeKind
     local classToken = placeKind == "class" and target.classToken
-    local iconKey = classToken or (placeKind and (placeKind .. ":" .. tostring(target.atlas) .. ":" .. tostring(target.textureIndex)))
+    local custom = target and host.PinIconTexture(target.pinIcon)
+    local iconKey = custom or classToken or (placeKind and (placeKind .. ":" .. tostring(target.atlas) .. ":" .. tostring(target.textureIndex)))
     marker.elapsed = (marker.elapsed or 0) + elapsed
     if marker.ready and marker.questID == questID and marker.corpse == corpse and marker.selected == selected and marker.iconKey == iconKey and marker.elapsed < .1 then return end
     marker.elapsed, marker.questID = 0, questID
@@ -98,6 +99,9 @@ function host:UpdateCompassMarker(marker, target, elapsed)
             marker.icon:SetSize(24, 24)
             marker.icon:Show()
         end
+    elseif custom then
+        marker.icon:SetTexture(custom)
+        marker.icon:SetSize(24, 24)
     elseif classToken then
         marker.icon:SetTexture("Interface\\Icons\\ClassIcon_" .. classToken)
         marker.icon:SetSize(24, 24)

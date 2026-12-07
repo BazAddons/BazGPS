@@ -37,8 +37,10 @@ end
 function host:ApplyArrowVisibility()
     if not addon.frame then return end
     local shown = addon:GetSetting("showArrow") ~= false
+    if addon.frame.arrowVisible == shown then return end
+    addon.frame.arrowVisible = shown
     addon.frame:SetAlpha(shown and 1 or 0)
-    if not shown then addon.frame:EnableMouse(false) end
+    addon.frame:UpdateMouse()
 end
 
 local function CenterAt(frame, topOffset, save)
@@ -165,22 +167,11 @@ local function CompassCaption(target, delta)
     return table.concat(parts, "  ·  ")
 end
 
-function host:UpdateCompass(elapsed)
-    local frame = self.compassFrame
-    if not frame or not frame:IsShown() then return end
-    self:UpdateCompassDrag(frame)
-    self.compassElapsed = (self.compassElapsed or 0) + elapsed
-    if self.compassElapsed >= .1 then
-        self.compassElapsed = 0
-        -- The arrow keeps its normal update loop while visually disabled.
-        -- Also poll for a new destination if its frame currently has none.
-        if addon.frame and not addon.frame:IsShown() then addon:RefreshNavigation() end
-    end
-    local facing = addon:ReadableNumber(GetPlayerFacing())
-    if not facing then self:HideCompassPreview(); return end
-    local width = frame:GetWidth()
+local function LayoutTicks(frame, facing, width)
+    if frame.tickFacing == facing and frame.tickWidth == width then return end
+    frame.tickFacing, frame.tickWidth = facing, width
     for _, tick in ipairs(frame.ticks) do
-        local delta = self:CompassOffset(tick.bearing, facing)
+        local delta = host:CompassOffset(tick.bearing, facing)
         local visible = math.abs(delta) <= PI / 2 + .000001
         tick:SetShown(visible)
         if tick.label then tick.label:SetShown(visible) end
@@ -194,15 +185,33 @@ function host:UpdateCompass(elapsed)
             end
         end
     end
+end
+
+function host:UpdateCompass(elapsed)
+    local frame = self.compassFrame
+    if not frame or not frame:IsShown() then return end
+    self:UpdateCompassDrag(frame)
+    self:UpdateCompassTrackingButton(frame, elapsed)
+    self.compassElapsed = (self.compassElapsed or 0) + elapsed
+    if self.compassElapsed >= .1 then
+        self.compassElapsed = 0
+        -- The arrow keeps its normal update loop while visually disabled.
+        -- Also poll for a new destination if its frame currently has none.
+        if addon.frame and not addon.frame:IsShown() then addon:RefreshNavigation() end
+    end
+    local facing = addon:ReadableNumber(GetPlayerFacing())
+    if not facing then self:HideCompassPreview(); return end
+    local width = frame:GetWidth()
+    LayoutTicks(frame, facing, width)
     local target = self:GetCompassCorpse(elapsed) or addon.displayTarget
+    local point = target and not target.corpse and (addon:GetActiveWaypoint() or addon.questTarget) or nil
     self:UpdateCompassMarker(frame.marker, target, elapsed)
     local bearing = target and addon:ReadableNumber(target.bearing)
     local angle = target and addon:ReadableNumber(target.angle)
     local delta
     if bearing or angle then
         local motion = frame.primaryMotion
-        local waypoint = not target.questID and addon:GetActiveWaypoint()
-        local id = target.questID or (waypoint and waypoint.id)
+        local id = target.questID or (point and point.id)
         if not motion or motion.id ~= id or motion.title ~= target.title or motion.step ~= target.routeStep
             or motion.absolute ~= (bearing ~= nil) or motion.source ~= target.source or motion.corpse ~= target.corpse then
             motion = { id = id, title = target.title, step = target.routeStep, absolute = bearing ~= nil,
@@ -214,14 +223,7 @@ function host:UpdateCompass(elapsed)
     else
         frame.primaryMotion = nil
     end
-    frame.marker:SetShown(delta ~= nil)
-    if delta then
-        local x = math.max(-width / 2, math.min(width / 2, delta * width / PI))
-        frame.marker:ClearAllPoints()
-        frame.marker:SetPoint("CENTER", frame, "CENTER", x, 0)
-        frame.marker:SetAlpha(math.abs(delta) > PI / 2 and .55 or 1)
-    end
-    self:LayoutCompassQuests(frame, facing, elapsed, target, delta)
+    self:LayoutCompassQuests(frame, facing, elapsed, target, delta, point)
     frame.title:SetText(CompassCaption(target, delta))
     self:UpdateCompassPreview(elapsed)
 end

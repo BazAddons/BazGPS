@@ -3,6 +3,11 @@
 local host = BazGPS
 local addon = host:GetModule("GPS")
 local TEMPLATE = "BazGPSMapPinTemplate"
+host.pinIconNames = { "Star", "Circle", "Diamond", "Triangle", "Moon", "Square", "Cross", "Skull" }
+
+function host.PinIconTexture(icon)
+    if icon and host.pinIconNames[icon] then return "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. icon end
+end
 
 local function Coordinates(x, y)
     return addon:ReadableNumber(x) and addon:ReadableNumber(y)
@@ -45,28 +50,38 @@ function host:ActivateMapPin(point)
     local store = addon:WaypointStore()
     for _, saved in ipairs(store.points) do
         if saved == point then
-            store.active = point.id
-            addon.questID, addon.questTarget, addon.questExplicit = nil, nil, nil
-            addon.navigationMuted, addon.previewing = false, false
-            addon:RefreshNavigation()
+            addon:ActivateWaypoint(point)
             return
         end
     end
 end
 
-function host:RenameMapPin(point, title)
+function host:SaveMapPin(point, title, icon, track)
     title = type(title) == "string" and title:gsub("%c", " "):match("^%s*(.-)%s*$") or ""
     if title == "" then return false, "Enter a name for this pin." end
+    if not point.id then
+        if addon:AddWaypoint(point.map, point.x, point.y, title, track, icon) then
+            self.compassPlaceDirty = true
+            return true
+        end
+        return false, "This map location is unavailable."
+    end
     for _, saved in ipairs(addon:WaypointStore().points) do
         if saved == point then
             point.title = title
-            addon:RefreshNavigation()
+            point.icon = icon
+            if track then addon:ActivateWaypoint(point) else addon:RefreshNavigation() end
             self:RefreshMapPins(true)
+            self.compassPlaceDirty = true
             GameTooltip:Hide()
             return true
         end
     end
     return false, "This pin has already been removed."
+end
+
+function host:RenameMapPin(point, title)
+    return self:SaveMapPin(point, title, point.icon, false)
 end
 
 function host:OpenPinMenu(point, anchor)
@@ -81,7 +96,7 @@ function host:OpenPinMenu(point, anchor)
                 if addon:GetActiveWaypoint() == point then addon:ClearNavigation() end
             end)
         end
-        root:CreateButton("Rename...", function() host:ShowPinEditor(point) end)
+        root:CreateButton("Edit pin...", function() host:ShowPinEditor(point) end)
         root:CreateDivider()
         root:CreateButton("Remove pin", function() addon:RemoveWaypoint(point) end)
     end)
@@ -109,9 +124,8 @@ function host:OnMapClick(map, button, x, y)
     local info = mapID and C_Map.GetMapInfo(mapID)
     if not info then return false end
     local title = string.format("%s %.1f, %.1f", info.name or "Waypoint", x * 100, y * 100)
-    local point = addon:AddWaypoint(mapID, x, y, title)
-    if point then addon:Print("Tracking " .. title) end
-    return point ~= nil
+    host:ShowPinEditor({map=mapID, x=x, y=y, title=title})
+    return true
 end
 
 function host:AttachWorldMap()
@@ -119,6 +133,9 @@ function host:AttachWorldMap()
     if self.pinMap or not map or not map.AddCanvasClickHandler or not map.AddDataProvider
         or not MapCanvasDataProviderMixin or not MapCanvasPinMixin then return end
     self.pinMap = map
+    if map.HookScript then
+        map:HookScript("OnHide", function() if host.pinEditor then host.pinEditor:Hide() end end)
+    end
     local provider = CreateFromMixins(MapCanvasDataProviderMixin)
     function provider:RefreshAllData() host:RefreshMapPins(true) end
     function provider:RemoveAllData()
@@ -153,11 +170,26 @@ end
 function BazGPSMapPinMixin:OnAcquired(point, x, y, active)
     self.point = point
     self:UseFrameLevelType("PIN_FRAME_LEVEL_WAYPOINT_LOCATION")
+    local custom = host.PinIconTexture(point.icon)
+    local glowing = custom ~= nil and active
+    if glowing then
+        self.OuterGlow:SetTexture(custom)
+        self.InnerGlow:SetTexture(custom)
+    end
+    self.OuterGlow:SetShown(glowing)
+    self.InnerGlow:SetShown(glowing)
     local atlas = active and "Waypoint-MapPin-Tracked" or "Waypoint-MapPin-Untracked"
-    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+    if custom then
+        self.Icon:SetSize(20, 20)
+        self.Icon:SetTexture(custom)
+        self.Icon:SetTexCoord(0, 1, 0, 1)
+    elseif C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+        self.Icon:SetSize(24, 28)
         self.Icon:SetAtlas(atlas)
     else
+        self.Icon:SetSize(24, 24)
         self.Icon:SetTexture("Interface\\Minimap\\Tracking\\FlightMaster")
+        self.Icon:SetTexCoord(0, 1, 0, 1)
     end
     self:SetPosition(x, y)
 end

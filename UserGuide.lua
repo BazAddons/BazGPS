@@ -5,9 +5,9 @@ local guide = {
     pages = {
         { title = "Getting started", blocks = {
             { type = "list", items = {
-                "Open the world map and Shift + right-click a destination to save and track it.",
+                "Shift + right-click the world map to name a pin and choose its icon. Save & track starts guidance. Save pin keeps your current destination.",
                 "Open /gps settings. The Arrow and Compass tabs control each display independently.",
-                "Hold Shift to drag the arrow. For the compass, turn off Lock compass in its tab and drag with the left mouse button. Positions are saved across reloads.",
+                "Right-click the arrow to stop guidance. Hold Shift to drag it. To move the compass, turn off Lock compass and drag it with the left mouse button.",
                 BazGPS.Routes and "On Forever, enable Plan travel routes in Routes to follow roads and transport connections. Turn it off for direct guidance." or "BazGPS points directly toward your destination on Retail.",
                 BazGPS.Routes and "Routes draws teal walking trails, gold flight connections, blue transport links and violet portal markers on the world map. The active leg animates and completed sections fade. Hover stops for directions; use Show route on the world map and Animate the active route in Routes to adjust the overlay." or "Saved destinations appear on the world map when Map pins is enabled.",
             } },
@@ -20,10 +20,10 @@ local guide = {
             { type = "paragraph", text = "Enable the line in the Compass tab. Scale resizes the whole display, including text, from 50% to 200%; Line width adjusts its length. Turn off Lock compass to drag it with the left mouse button. When locked, the line between markers is click-through; destination markers remain clickable. Scale, lock and position are saved. Reset compass position returns it to the top of the screen." },
             { type = "paragraph", text = "Cardinal headings move with your facing. Saved destinations use Blizzard's waypoint pin. Quests use the game's tracker icons, including a question mark when ready to turn in. Compass text controls which details appear beneath the line. Destinations behind you stay at an edge and can show a behind label." },
             { type = "note", text = "The compass starts off. You can enable both displays, or use the compass alone by turning off Show navigation arrow in the Arrow tab." },
-            { type = "paragraph", text = "Click the tracking icon at the left of the compass to choose what appears. Quests can show all located quests, watched quests, or just quests ready for turn-in. Flight paths can show all nearby flight masters for your faction or just unlearned paths. Click a marker to navigate there. A numbered group opens a destination picker." },
+            { type = "paragraph", text = "Hover over the compass to reveal the magnifying glass on the left. Click it to choose what appears. Turn on Show off-screen markers to group destinations beyond the visible headings at the ends of the line. Quests can show all located quests, watched quests, or turn-ins. Click a marker to navigate there, or a numbered group to choose a destination." },
             { type = "paragraph", text = "Tracking range limits nearby quests and places to 2,000 yards by default. Choose a preset in the tracking menu or use the slider in Compass settings. Your active route and corpse guidance stay visible beyond this range. Up to 64 nearby places appear at once." },
             { type = "paragraph", text = "Hover briefly over a compass marker to show a compact preview below the compass, clear of its icons and route text. Groups preview up to three destinations; click the icon for the full list. The preview hides during dragging or destination selection." },
-            { type = "paragraph", text = "Town services lets you choose mailboxes, repair vendors, profession trainers, your class trainers, inns, banks, auction houses, stables, reagent vendors and battlemasters. Forever includes a directory of known locations. Guard directions remembers places you ask guards about on this character. Saved waypoints and dungeon entrances have their own switches." },
+            { type = "paragraph", text = "Under Town services, trainer tracking defaults to your class and learned professions, including secondary professions. Turn off Only my class or Only my professions to see other trainers nearby. You can also track mailboxes, repair vendors, inns, banks and other services. Guard directions remembers places you ask guards about on this character." },
             { type = "paragraph", text = "While dead or a ghost, the compass points to your corpse with Blizzard's minimap gravestone icon when its location is available. Your selected destination returns after resurrection. These compass markers do not change your saved waypoints, arrow target, or Blizzard's selected quest." },
         } },
         { title = "Text and minimap", blocks = {
@@ -33,9 +33,9 @@ local guide = {
         } },
         { title = "Map pins", blocks = {
             { type = "list", items = {
-                "Shift + right-click empty map space: save and track a new pin.",
-                "Left-click a saved BazGPS pin: track that destination.",
-                "Right-click a pin: Track, Stop tracking, Rename or Remove pin.",
+                "Shift + right-click empty map space to place another pin. Choose the waypoint icon or one of eight raid markers.",
+                "Left-click a saved pin to track that destination.",
+                "Right-click a pin and choose Edit pin to change its name or icon.",
                 "Shift + right-click a pin: remove it immediately.",
                 "Normal right-click on empty map space still zooms out. Turning map pins off in General keeps your saved destinations.",
             } },
@@ -64,7 +64,7 @@ local guide = {
             { type = "paragraph", text = "Conventional /way, /wayb, /cway and /ttpaste aliases are used only when unclaimed. With TomTom installed, use /gps way for BazGPS. Pasted /way lines work regardless of alias ownership." },
         } },
         { title = "Quests and integrations", blocks = {
-            { type = "paragraph", text = "Available super-tracked quest destinations can supply navigation. Your manually selected waypoint takes priority over automatic quest tracking. TomTom and Zygor integrations are off by default. Enabling one uses its destination and hides its original arrow; disabling it restores that display. The provider still controls any route guidance." },
+            { type = "paragraph", text = "Tracking a saved waypoint clears the supertracked quest. Selecting a new supertracked quest switches guidance to that quest and keeps your pin saved. Right-clicking the arrow clears the active selection. Optional TomTom and Zygor integrations can also supply a destination." },
             { type = "note", text = "If BazUI is also loaded, disable its APS module and reload to avoid duplicate arrows and competing waypoint commands." },
         } },
     },

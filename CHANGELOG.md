@@ -1,23 +1,12 @@
-# 012-preview
+# 012
 
-- Arrow and Compass each have text settings. Both show the instruction and distance by default, with travel status when applicable. Turn on ETA, route step count or the arrow's destination footer for more detail. Walking distance appears once.
-- Added a minimap route trail with its own Routes toggle (on by default), shared travel colors, zoom/rotation/shape support and a clear area around the player arrow. The animation toggle controls both maps.
-- Map directions use the game's portrait-free frame, spellbook parchment, centered step numbers and native buttons. Click the map tab to slide the drawer open or closed. Longer itineraries use the available map height before scrolling.
-- Replaced compass hover tooltips with a delayed preview docked below the compass. Preview up to three destinations, then click a group for the full list; the preview stays clear of the icons and pointer.
-- Added a collapsible directions panel on the map's left edge, with travel steps, per-leg estimates, current-step highlighting, automatic progress scrolling, map previews, recalculate and stop controls.
-- Click compass markers to select destinations. Grouped markers open a scrollable picker; quests use explicit tracking and places reuse matching saved pins. Locked compass lines remain click-through between markers.
-- Added Forever world-map routes: road-following walking trails, distinct flight/transport connections, portal departure/arrival markers and hover directions. The Directions drawer holds the destination and ETA.
-- Animate the current leg and next-stop beacon, fade completed travel, and keep route strokes readable at any zoom. Map overlay and animation have separate Routes toggles.
-- Keep terrain above explored and revealed map artwork when layer registration or layout changes, preventing opaque parchment patches at close zoom.
-- Fixed fog-of-war removal querying uninitialized zoom levels when first opening or resizing the world map.
-- Reduced the compass gravestone icon slightly to balance it with quest markers.
-- Added a Forever-only Routes tab with named-place search, travel preferences, and the current itinerary.
-- Adapted Mapzeroth's MIT routing engine and Forever data, with its license and attribution included. Mapzeroth does not need to be installed.
-- Saved pins and quests can now guide the arrow and compass through roads, flight masters, public transports, portals, learned teleports and hearthstones.
-- Check character capabilities, cooldowns, reagents, flight knowledge and fares; remember flights and hearth bindings per character.
-- Recalculate after destination, capability and world changes; fall back to direct guidance when routing is unavailable. Travel times and terrain coverage remain estimates.
-- Route directions are informational. Movement, casting, item use and choosing flights remain manual. A complete travel-toy/item catalog is not included yet.
-- Retail continues to use direct guidance and has no Routes tab.
+- On Forever, plan routes to quests, saved pins and named places using roads, known flight paths, transports, portals and hearthstones. The arrow and compass guide you through each leg. Retail continues to use direct waypoint guidance.
+- Open the Directions tab on the world map for a step-by-step itinerary, travel time and flight costs when known. Follow the trail on the world map or minimap, with separate settings for each.
+- Save multiple map pins with names and icons. Shift-right-click the map to place one. Tracking a pin clears quest supertracking, selecting a quest takes over guidance, and right-clicking the arrow clears your waypoint target.
+- Choose which quests and nearby services appear on the compass. Trainer filters default to your class and learned professions. Off-screen marker stacks are hidden by default, and the tracking menu button appears on hover.
+- Hover over grouped destinations for a compact tooltip, or click to choose one. Class trainers use class icons, compass markers move smoothly, and tracked custom pins glow.
+- Customize the arrow and compass text separately, including distance, time estimates and step count.
+- Fixed the Directions drawer disappearing on repeated map opens and terrain showing through parchment when fully zoomed out in smaller zones.
 
 # 011
 

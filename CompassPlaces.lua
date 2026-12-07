@@ -21,14 +21,7 @@ local function XY(position)
     local ok, x, y = pcall(position.GetXY, position)
     if ok then return addon:ReadableNumber(x), addon:ReadableNumber(y) end
 end
-local function World(map, x, y)
-    if not C_Map or not C_Map.GetWorldPosFromMapPos then return end
-    local ok, instance, position = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
-    if not ok then return end
-    local north, west = XY(position)
-    instance = addon:ReadableNumber(instance)
-    if instance and north and west then return instance, north, west end
-end
+local World = addon.WorldCoordinates
 local function PlayerMaps()
     local maps, seen = {}, {}
     local map = addon:ReadableNumber(SafeCall(C_Map.GetBestMapForUnit, "player"))
@@ -67,6 +60,7 @@ function host:RefreshCompassPlaces()
                 if poi.instance == instance and (kind == "mailbox" or poi.title == title)
                     and (poi.north - north)^2 + (poi.west - west)^2 < 20^2 then
                     if info.classToken then poi.classToken = info.classToken end
+                    if info.professionToken then poi.professionToken = info.professionToken end
                     return
                 end
             end
@@ -76,6 +70,7 @@ function host:RefreshCompassPlaces()
         seen[key] = true
         local point = { placeID = key, placeKind = kind, category = labels[kind], title = title, map = map, x = x, y = y,
             selected = false, instance = instance, north = north, west = west, classToken = Text(info.classToken),
+            professionToken = Text(info.professionToken),
             atlas = Text(info.atlasName), textureIndex = addon:ReadableNumber(info.textureIndex), note = Text(info.note) }
         points[#points + 1] = point
         if kind == "dungeon" then nativeDungeons[#nativeDungeons + 1] = point end
@@ -122,8 +117,10 @@ function host:RefreshCompassPlaces()
                 if enabled[kind] then
                     local point = Add(map, info, kind, "poi:" .. id)
                     if point then
+                        if kind == "profession" then point.trainerDescription = Text(info.description) end
                         if kind == "class" and not point.classToken then
                             point.classToken = self:CompassTrainerClass(point.title, atlas)
+                                or (Text(info.description) and self:CompassTrainerClass(info.description, atlas))
                         end
                         nativeServices[kind] = nativeServices[kind] or {}
                         table.insert(nativeServices[kind], point)
@@ -159,7 +156,7 @@ function host:RefreshCompassPlaces()
             if entry.id ~= saved.active and addon:ReadableNumber(entry.map)
                 and addon:ReadableNumber(entry.x) and addon:ReadableNumber(entry.y) then
                 local point = Add(entry.map, { name = entry.title, position = CreateVector2D(entry.x, entry.y) }, "waypoint", entry.id)
-                if point then point.savedID = entry.id end
+                if point then point.savedID, point.pinIcon = entry.id, entry.icon end
             end
         end
     end
@@ -193,7 +190,9 @@ function host:RefreshCompassPlaces()
             end
         end
     end
-    self.compassPlacePoints, self.compassPlaceDirty = points, nil
+    self.compassPlacePoints = self:FilterCompassTrainers(points,
+        enabled.class and addon:GetSetting("compassMyClassOnly"), enabled.profession and addon:GetSetting("compassMyProfessionsOnly"))
+    self.compassPlaceDirty = nil
     self.compassPlaceVectors = .2
 end
 
@@ -211,13 +210,11 @@ function host:GetCompassPlaces(elapsed)
     if self.compassPlaceVectors >= .2 then
         self.compassPlaceVectors = 0
         local visible = {}
-        local ok, map, x, y = pcall(addon.CurrentPosition, addon)
-        local instance, north, west
-        if ok and map and x and y then instance, north, west = World(map, x, y) end
+        local located, instance, north, west = pcall(addon.PlayerWorldPosition, addon)
         local range = self:GetCompassRange()
         for _, point in ipairs(self.compassPlacePoints or {}) do
             point.bearing, point.distance = nil, nil
-            if instance and point.instance == instance then
+            if located and instance and point.instance == instance then
                 local dn, dw = point.north - north, point.west - west
                 local distance = math.sqrt(dn * dn + dw * dw)
                 if distance <= range then
@@ -237,7 +234,7 @@ function host:InitializeCompassPlaces()
     local events = CreateFrame("Frame")
     self.compassPlaceEvents = events
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
-        "AREA_POIS_UPDATED", "TAXI_NODE_STATUS_CHANGED", "TAXIMAP_OPENED", "DYNAMIC_GOSSIP_POI_UPDATED" }) do events:RegisterEvent(event) end
+        "AREA_POIS_UPDATED", "TAXI_NODE_STATUS_CHANGED", "TAXIMAP_OPENED", "DYNAMIC_GOSSIP_POI_UPDATED", "SKILL_LINES_CHANGED" }) do events:RegisterEvent(event) end
     events:SetScript("OnEvent", function(_, event)
         self.compassPlaceDirty = true
         if event == "DYNAMIC_GOSSIP_POI_UPDATED" and addon:GetSetting("compassServices") then self:RefreshCompassPlaces() end

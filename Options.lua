@@ -51,8 +51,8 @@ function host:RegisterBlizzardSettings()
     self:RegisterOptionsTable("BazGPS", { name = "BazGPS", type = "group", args = {} })
     self:AddToSettings("BazGPS", "BazGPS")
     local pages = {
-        { key = "General", sections = { pins = true, text = true, minimap = true }, intro = "Save a destination on the world map, then follow it with either display. Right-click a saved pin to rename, track or remove it." },
-        { key = "Arrow", sections = { appearance = true, arrowText = true }, intro = "Choose the text beneath the arrow. Hold Shift to drag it. Use the preview to try your settings." },
+        { key = "General", sections = { pins = true, text = true, minimap = true }, intro = "Shift + right-click the world map to save a named pin with an icon. Right-click a saved pin to edit it or start guidance." },
+        { key = "Arrow", sections = { appearance = true, arrowText = true }, intro = "Right-click the arrow to clear your destination. Hold Shift to drag it. Preview shows the text options below." },
         { key = "Compass", sections = { compass = true, compassText = true }, intro = "Choose which markers and text appear on the compass. Hover a marker for details or click it to choose a destination." },
         { key = "Map", section = "worldmap", intro = "Blizzard's normal world-map window, with smooth zoom and the game's terrain detail up close. Quest and waypoint pins stay on the same map. This setting does not change the HUD minimap." },
         { key = "Integrations", section = "integrations", intro = "BazGPS works on its own. Enable an integration to use that addon's destination and replace its arrow with your chosen BazGPS displays." },
@@ -116,46 +116,84 @@ end
 function host:ShowPinEditor(point)
     if not self.pinEditor then
         local frame = CreateFrame("Frame", "BazGPSPinEditor", UIParent, "BasicFrameTemplateWithInset")
-        frame:SetSize(380, 220)
+        frame:SetSize(360, 235)
         frame:SetPoint("CENTER")
-        frame:SetFrameStrata("DIALOG")
+        frame:SetFrameStrata("FULLSCREEN_DIALOG")
         frame.TitleText:SetText("BazGPS pin")
         frame.location = Label(frame, "", -38, "GameFontHighlightSmall")
         local edit = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-        edit:SetPoint("TOPLEFT", 28, -70)
-        edit:SetSize(324, 24)
+        edit:SetPoint("TOPLEFT", 28, -59)
+        edit:SetSize(306, 24)
         edit:SetAutoFocus(false)
         edit:SetMaxLetters(80)
         frame.edit = edit
-        frame.error = Label(frame, "", -103, "GameFontHighlightSmall")
-        local function Save()
+        frame.iconLabel = Label(frame, "", -93, "GameFontNormalSmall")
+        frame.icons = {}
+        local function Choose(icon)
+            frame.icon = icon
+            frame.iconLabel:SetText("Icon  ·  " .. (host.pinIconNames[icon] or "Waypoint"))
+            for key, button in pairs(frame.icons) do button.border:SetShown(key == (icon or 0)) end
+        end
+        for index = 0, #host.pinIconNames do
+            local icon = index > 0 and index or nil
+            local button = CreateFrame("Button", nil, frame)
+            button:SetSize(30, 30)
+            button:SetPoint("TOPLEFT", 22 + index * 35, -112)
+            button.border = button:CreateTexture(nil, "BACKGROUND")
+            button.border:SetAllPoints()
+            button.border:SetColorTexture(.86, .65, .22, .95)
+            local art = button:CreateTexture(nil, "ARTWORK")
+            art:SetSize(24, 24)
+            art:SetPoint("CENTER")
+            if not icon and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("Waypoint-MapPin-Tracked") then
+                art:SetAtlas("Waypoint-MapPin-Tracked")
+            else
+                art:SetTexture(host.PinIconTexture(icon) or "Interface\\Icons\\INV_Misc_Map_01")
+            end
+            button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+            button:SetScript("OnClick", function() Choose(icon) end)
+            button:SetScript("OnEnter", function(b)
+                GameTooltip:SetOwner(b, "ANCHOR_TOP")
+                GameTooltip:SetText(host.pinIconNames[icon] or "Waypoint")
+                GameTooltip:Show()
+            end)
+            button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            frame.icons[index] = button
+        end
+        frame.ChooseIcon = Choose
+        frame.error = Label(frame, "", -150, "GameFontHighlightSmall")
+        local function Save(track)
             if not frame.point then return end
-            local ok, message = host:RenameMapPin(frame.point, edit:GetText())
+            local ok, message = host:SaveMapPin(frame.point, edit:GetText(), frame.icon, track)
             if ok then frame:Hide() else frame.error:SetText(message) end
         end
-        edit:SetScript("OnEnterPressed", Save)
+        edit:SetScript("OnEnterPressed", function() Save(not frame.point.id) end)
         edit:SetScript("OnEscapePressed", function() frame:Hide() end)
         local function Button(key, text, x, y, callback)
             local button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
             button:SetPoint("BOTTOMLEFT", x, y)
-            button:SetSize(150, 26)
+            button:SetSize(102, 24)
             button:SetText(text)
             button:SetScript("OnClick", callback)
             frame[key] = button
         end
-        Button("track", "Track", 24, 58, function() host:ActivateMapPin(frame.point); frame:Hide() end)
-        Button("remove", "Remove pin", 204, 58, function()
+        Button("track", "Save & track", 20, 14, function() Save(true) end)
+        Button("remove", "Remove pin", 20, 44, function()
             host:GetModule("GPS"):RemoveWaypoint(frame.point)
             frame:Hide()
         end)
-        Button("save", "Save name", 24, 18, Save)
-        Button("cancel", "Cancel", 204, 18, function() frame:Hide() end)
+        Button("save", "Save pin", 129, 14, function() Save(false) end)
+        Button("cancel", "Cancel", 238, 14, function() frame:Hide() end)
         frame:SetScript("OnHide", function(self) self.point = nil end)
         self.pinEditor = frame
         UISpecialFrames[#UISpecialFrames + 1] = "BazGPSPinEditor"
     end
     local frame = self.pinEditor
     frame.point = point
+    frame.TitleText:SetText(point.id and "Edit map pin" or "New map pin")
+    frame.remove:SetShown(point.id ~= nil)
+    frame.save:SetText(point.id and "Save changes" or "Save pin")
+    frame.ChooseIcon(host.PinIconTexture(point.icon) and point.icon or nil)
     local map = C_Map.GetMapInfo(point.map)
     frame.location:SetText(string.format("%s   %.1f, %.1f", map and map.name or "Map", point.x * 100, point.y * 100))
     frame.error:SetText("")

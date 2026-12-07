@@ -2,6 +2,16 @@
     <Frame name="BazGPSMapPinTemplate" mixin="MapCanvasPinMixin,BazGPSMapPinMixin" virtual="true" enableMouse="true">
         <Size x="20" y="24"/>
         <Layers>
+            <Layer level="ARTWORK">
+                <Texture parentKey="OuterGlow" alphaMode="ADD" alpha="0.20" hidden="true">
+                    <Size x="28" y="28"/>
+                    <Anchors><Anchor point="CENTER"/></Anchors>
+                </Texture>
+                <Texture parentKey="InnerGlow" alphaMode="ADD" alpha="0.55" hidden="true">
+                    <Size x="24" y="24"/>
+                    <Anchors><Anchor point="CENTER"/></Anchors>
+                </Texture>
+            </Layer>
             <Layer level="OVERLAY">
                 <Texture parentKey="Icon">
                     <Size x="24" y="28"/>

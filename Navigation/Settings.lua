@@ -20,7 +20,7 @@ BazGPS:RegisterSettingsSpec("GPS", {
         { key = "zygor", label = "Use BazGPS for Zygor's arrow", type = "toggle", section = "integrations", order = 2,
           get = Get("zygor"), set = Set("zygor") },
         { key = "help", type = "note", section = "integrations", order = 3,
-          text = "GPS works on its own. Use /way [zone or #mapID] x y [name], /wayb, /cway or /ttpaste. Super-tracked quests can supply a destination. Optional TomTom and Zygor targets feed the same GPS arrow; their original arrow displays are suppressed. The display is click-through; hold Shift to drag it. Use /gps clear to clear navigation." },
+          text = "Use /way [zone or #mapID] x y [name], /wayb, /cway or /ttpaste. Supertracked quests and saved waypoints share one active destination. Hold Shift to drag the arrow. Right-click the arrow or use /gps clear to stop guidance and keep your saved pins." },
     },
 })
 

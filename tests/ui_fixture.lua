@@ -45,6 +45,13 @@ function Frame:HookScript(key, fn)
     self.scripts[key] = function(...) if old then old(...) end; fn(...) end
 end
 function Frame:GetScript(key) return self.scripts[key] end
+function Frame:RegisterEvent(event)
+    self.events = self.events or {}
+    self.events[event] = true
+end
+function Frame:UnregisterEvent(event)
+    if self.events then self.events[event] = nil end
+end
 function Frame:SetChecked(v) self.checked = v end
 function Frame:GetChecked() return self.checked end
 function Frame:SetEnabled(v) self.enabled = v end
@@ -56,6 +63,7 @@ function Frame:Disable() self.enabled = false end
 function Frame:SetupMenu(builder) self.menuBuilder = builder end
 function Frame:SetDefaultText(text) self.defaultText = text end
 function Frame:SetHighlightTexture(texture) self.highlightTexture = texture end
+function Frame:SetPassThroughButtons(...) self.passThroughButtons = {...} end
 function Frame:OverrideText(text) self.overrideText = text end
 function Frame:Click(button)
     if self.kind == 'CheckButton' then self.checked = not self.checked end

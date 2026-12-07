@@ -109,7 +109,7 @@ assert(gps:GetActiveWaypoint().map == engine.World:GetNode(picked).mapID)
 BazGPSDB.routesEnabled = false; gps:RefreshNavigation()
 assert(not routes.key and not routes.worker and not gps.displayTarget.route, "off restores direct guidance")
 BazGPSDB.routesEnabled = true
-gps:RefreshNavigation(); gps:ClearNavigation()
+gps:RefreshNavigation(); gps.frame.clearButton:Click('RightButton')
 assert(not routes.key and not engine.Navigation:IsActive(), "clear cancels route")
 
 -- Unsupported maps fall back without recurring errors or a per-frame search loop.

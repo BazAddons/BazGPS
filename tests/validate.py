@@ -264,7 +264,9 @@ rt.execute('''
     function map:AcquirePin(template,point,x,y,active)
         assert(template=='BazGPSMapPinTemplate')
         local pin=CreateFromMixins(pinBase,BazGPSMapPinMixin)
-        pin.Icon={SetTexture=function() end,SetAtlas=function() end}
+        pin.Icon=CreateFrame():CreateTexture()
+        pin.OuterGlow=CreateFrame():CreateTexture()
+        pin.InnerGlow=CreateFrame():CreateTexture()
         pin:OnLoad(); pin:OnAcquired(point,x,y,active)
         self.pins[#self.pins+1]=pin
         return pin
@@ -287,7 +289,21 @@ rt.execute('''
     shift=true
     assert(not map:Click('LeftButton',.3,.4))
     assert(map:Click('RightButton',.3,.4))
+    local editor=BazGPS.pinEditor
+    assert(editor:IsShown() and #module:WaypointStore().points==count)
+    editor.cancel:Click()
+    assert(#module:WaypointStore().points==count)
+    assert(map:Click('RightButton',.3,.4))
+    editor.edit:SetText('Camp')
+    editor.icons[1]:Click()
+    editor.track:Click()
     local point=BazGPS:GetActiveWaypoint()
+    assert(point.title=='Camp' and point.icon==1)
+    local pooled=map.pins[1]
+    assert(pooled.InnerGlow:IsShown() and pooled.OuterGlow:IsShown())
+    assert(pooled.InnerGlow.texture==pooled.Icon.texture and pooled.OuterGlow.texture==pooled.Icon.texture)
+    assert(map.pins[1].Icon.texture==BazGPS.PinIconTexture(1))
+    assert(module.displayTarget.pinIcon==1)
     assert(#module:WaypointStore().points==count+1)
     assert(point.map==37 and point.x==.3 and point.y==.4)
     assert(#map.pins==1 and map.pins[1].point==point)
@@ -298,7 +314,17 @@ rt.execute('''
     assert(#module:WaypointStore().points==count+1)
     -- An ordinary command adds a map pin; a pin click selects that exact
     -- saved destination, without duplicating it or changing its coordinates.
-    module:WayCommand('60 70 Other')
+    assert(map:Click('RightButton',.6,.7))
+    editor.edit:SetText('Other')
+    editor.icons[8]:Click()
+    editor.save:Click()
+    assert(module:GetActiveWaypoint()==point and module:WaypointStore().points[2].icon==8)
+    assert(not map.pins[2].InnerGlow:IsShown() and not map.pins[2].OuterGlow:IsShown())
+    assert(map.pins[2].Icon.texture==BazGPS.PinIconTexture(8))
+    pooled:OnAcquired(map.pins[2].point,.6,.7,true)
+    assert(pooled.InnerGlow.texture==BazGPS.PinIconTexture(8) and pooled.OuterGlow.texture==pooled.InnerGlow.texture)
+    pooled:OnAcquired({map=37,x=.6,y=.7},.6,.7,true)
+    assert(not pooled.InnerGlow:IsShown() and not pooled.OuterGlow:IsShown())
     assert(#map.pins==2)
     map.pins[1]:OnMouseClickAction('LeftButton')
     assert(BazGPS:GetActiveWaypoint()==point and #map.pins==2)
@@ -315,22 +341,23 @@ rt.execute('''
     end}
     shift=false; map.pins[1].hovered=true
     assert(map:Click('RightButton',.3,.4))
-    assert(menu.title==point.title and menu.buttons['Rename...'] and menu.buttons['Stop tracking'])
+    assert(menu.title==point.title and menu.buttons['Edit pin...'] and menu.buttons['Stop tracking'])
     local anchor=menu.anchor
     anchor.point=module:WaypointStore().points[2]
-    menu.buttons['Rename...']()
+    menu.buttons['Edit pin...']()
     assert(BazGPS.pinEditor.point==point)
     local original=point.title
     BazGPS.pinEditor.edit:SetText('Cancelled name')
     BazGPS.pinEditor.cancel.scripts.OnClick()
     assert(point.title==original and BazGPS.pinEditor.point==nil)
-    menu.buttons['Rename...']()
+    menu.buttons['Edit pin...']()
     BazGPS.pinEditor.edit:SetText('   ')
     BazGPS.pinEditor.save.scripts.OnClick()
     assert(point.title==original and BazGPS.pinEditor:IsShown() and BazGPS.pinEditor.error.text~='')
     BazGPS.pinEditor.edit:SetText('  Ore route  ')
+    editor.icons[3]:Click()
     BazGPS.pinEditor.edit.scripts.OnEnterPressed()
-    assert(point.title=='Ore route' and not BazGPS.pinEditor:IsShown())
+    assert(point.title=='Ore route' and point.icon==3 and not BazGPS.pinEditor:IsShown())
     assert(module.frame.title.text=='Ore route' and map.pins[1].point.title=='Ore route')
     assert(point.x==.3 and point.y==.4 and #module:WaypointStore().points==2)
     menu.buttons['Stop tracking'](); assert(BazGPS:GetActiveWaypoint()==nil)
@@ -399,7 +426,9 @@ rt.execute('''
     assert(math.abs(compass.marker.point[4]-420/9)<.00001)
     facing=0; module.displayTarget.bearing=math.pi
     BazGPS:UpdateCompass(0)
-    assert(math.abs(compass.marker.point[4])==210 and compass.title.text:find('behind',1,true))
+    assert(not compass.marker:IsShown() and compass.title.text:find('behind',1,true))
+    BazGPSDB.compassOffscreenMarkers=true; BazGPS:UpdateCompass(0)
+    assert(compass.marker:IsShown() and math.abs(compass.marker.point[4])==210)
     module.displayTarget={title='Guide',angle=.5}
     BazGPS:UpdateCompass(0)
     assert(compass.marker.point[4]<0)
@@ -410,7 +439,7 @@ rt.execute('''
     facing=0; module.displayTarget=nil; BazGPS:UpdateCompass(0)
     assert(compass:IsShown() and not compass.marker.shown and compass.title.text=='')
     SlashCmdList.BAZGPS('arrow')
-    assert(module.frame.alpha==0 and not module.frame.mouse and compass:IsShown())
+    assert(module.frame.alpha==0 and not module.frame.mouse and not module.frame.clearButton:IsShown() and compass:IsShown())
     shift=true; module.frame.scripts.OnEvent(module.frame)
     assert(not module.frame.mouse)
     compass.scripts.OnDragStart(compass)
