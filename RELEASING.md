@@ -15,8 +15,7 @@ Its Git tag and GitHub release are a baseline; do not upload that version again.
 
 ## Publish the next version
 
-1. Update `BazGPS.toc`'s Version, the version text in `MinimapButton.lua`, and
-   the newest section of `CHANGELOG.md`. Keep the TOC interface numbers current.
+1. Update `BazGPS.toc`'s Version and the newest section of `CHANGELOG.md`. Keep the TOC interface numbers current.
 2. Run `python -m pip install -r tests/requirements.txt` and
    `python tests/validate.py`. Check the change in game on the supported clients.
 3. Commit and push to `main`.

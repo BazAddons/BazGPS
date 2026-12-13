@@ -1,3 +1,12 @@
+# 013
+
+- The compass has redrawn tracking, trainer and gravestone icons. Pet and demon trainers use the hunter and warlock icons, and stacked markers no longer flicker.
+- While you are dead the compass shows graveyards, the arrow and compass point at your corpse until you choose another destination, and clicking the gravestone goes back to it.
+- Party and raid members show on the compass in class colors.
+- The minimap button can now be dragged around the minimap or moved into the addon compartment, and keeps its position.
+- Pasted TomTom commands such as `/way` from WoWHead still work without TomTom installed.
+- Tidier wording throughout settings and messages.
+
 # 012
 
 - On Forever, plan routes to quests, saved pins and named places using roads, known flight paths, transports, portals and hearthstones. The arrow and compass guide you through each leg. Retail continues to use direct waypoint guidance.
