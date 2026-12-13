@@ -216,40 +216,11 @@ function M:NewSettingsSpec()
     return Section, Add, Button
 end
 
--- Fonts. The choices for a font picker come from BazSettings'
--- Theme.FontChoices; opts as described there.
-local function SharedMedia() return LibStub and LibStub("LibSharedMedia-3.0", true) end
-
+-- Fonts: the font picker's choices, order and files come from BazSettings'
+-- Theme; opts as described there.
 function M:FontChoices(opts) return self.Theme.FontChoices(opts) end
-
--- The game's font first, then the rest by name: a drop-down's sorting.
-function M:FontOrder(opts)
-    local values, keys = self:FontChoices(opts), {}
-    for key in pairs(values) do if key ~= "game" then keys[#keys + 1] = key end end
-    table.sort(keys, function(a, b) return values[a]:lower() < values[b]:lower() end)
-    table.insert(keys, 1, "game")
-    return keys
-end
-
--- The file for a font choice, or nil for the game's own. Given the text
--- to draw, a face that lacks its letters falls back to one that has them.
-function M:FontPath(key, text, opts)
-    if type(key) ~= "string" or key == "game" then return nil end
-    if key:sub(1, 4) == "lsm:" then
-        local media = SharedMedia()
-        return media and media:Fetch("font", key:sub(5), true)
-    end
-    local prefix = opts and opts.prefix or ""
-    if prefix ~= "" and key:sub(1, #prefix) == prefix then key = key:sub(#prefix + 1) end
-    local Theme = self.Theme
-    for _, face in ipairs(Theme.FontFaces()) do
-        if face.key == key then
-            if text and not Theme.CanDraw(text) then return Theme.FaceFor(text) end
-            return face.path
-        end
-    end
-    return text and Theme.FaceFor(text) or nil
-end
+function M:FontOrder(opts) return self.Theme.FontOrder(opts) end
+function M:FontPath(key, text, opts) return self.Theme.FontPath(key, text, opts) end
 
 BazHost.OUTLINES = { [""] = "None", OUTLINE = "Outline", THICKOUTLINE = "Thick outline" }
 BazHost.OUTLINE_ORDER = { "", "OUTLINE", "THICKOUTLINE" }
