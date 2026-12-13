@@ -1,8 +1,9 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
+local _, private = ...
 local host = BazGPS
 local addon = host:GetModule("GPS")
 local Theme = host.Skin.Theme
-local outlines = { [""] = "None", OUTLINE = "Outline", THICKOUTLINE = "Thick outline" }
+local outlines = private.BazHost.OUTLINES
 
 function host:StyleNavigationText(text, value)
     if not text then return end

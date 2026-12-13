@@ -1,55 +1,70 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
--- Small standalone host; navigation and arrow implementation come from BazUI APS.
-BazGPS = {}
-local host = BazGPS
+---------------------------------------------------------------------------
+-- BazGPS: host
+--
+-- Saved settings, slash commands and start-up come from BazLib's BazHost.
+-- This file adds the navigation module, the public API other addons call,
+-- and the TomTom-style waypoint commands.
+---------------------------------------------------------------------------
 local _, private = ...
 local module, config
-local initialized = false
-local loginCallbacks = {}
-function host:QueueForLogin(callback)
-    if initialized then callback() else loginCallbacks[#loginCallbacks + 1] = callback end
-end
-host.fontSettings = {}
-private.BazSettings:Install(host, { addonName = "BazGPS", fontSettings = host.fontSettings })
-local function Copy(value)
-    if type(value) ~= "table" then return value end
-    local result = {}
-    for key, item in pairs(value) do result[key] = Copy(item) end
-    return result
-end
 
-function host:Print(message)
-    print("|cffffcc66BazGPS|r: " .. tostring(message))
-end
+BazGPS = private.BazHost:Create({
+    title = "BazGPS",
+    db = "BazGPSDB",
+    slash = { "/gps", "/bazgps" },
+    migrate = function(db)
+        BazGPS:UpgradeCompassTracking(db)
+        if type(db.position) ~= "table" then db.position = nil end
+    end,
+    afterInitialize = function()
+        if C_AddOns and C_AddOns.IsAddOnLoaded("BazUI") then
+            BazGPS:Print("Another addon is also running a navigation arrow. Turn off its arrow and reload to avoid two arrows and competing /way commands.")
+        end
+    end,
+})
+local host = BazGPS
 
+-- The navigation module. Its defaults and commands are the host's own, so
+-- every file that adds a setting or a command adds it in one place.
 function host:RegisterModule(_, definition)
     assert(not module, "BazGPS has only one navigation module")
     config = definition
+    for key, value in pairs(host.defaults) do
+        if definition.defaults[key] == nil then definition.defaults[key] = value end
+    end
+    host.defaults = definition.defaults
+    for name, entry in pairs(host.commands) do
+        if definition.commands[name] == nil then definition.commands[name] = entry end
+    end
+    host.commands = definition.commands
     module = { config = config }
-    function module:GetSetting(key) return BazGPSDB[key] end
-    function module:SetSetting(key, value) BazGPSDB[key] = value end
+    function module:GetSetting(key) return host:Get(key) end
+    function module:SetSetting(key, value) host:Set(key, value) end
     function module:Print(message) host:Print(message) end
     function module:RegisterWaypointCommands() host:RegisterWaypointCommands() end
     return module
 end
 
+local GetModule = host.GetModule
 function host:GetModule(name)
     if name == "GPS" then return module end
+    return GetModule(self, name)
 end
 
 -- Public integration API. Coordinates are normalized (0..1), like C_Map.
 function host:AddWaypoint(mapID, x, y, title)
-    if not initialized then return nil, "BazGPS is not ready" end
+    if not self:IsReady() then return nil, "BazGPS is not ready" end
     return module:AddWaypoint(mapID, x, y, title)
 end
 function host:GetActiveWaypoint()
-    if initialized then return module:GetActiveWaypoint() end
+    if self:IsReady() then return module:GetActiveWaypoint() end
 end
 function host:ClearNavigation(remove)
-    if initialized then module:ClearNavigation(remove) end
+    if self:IsReady() then module:ClearNavigation(remove) end
 end
 function host:TrackQuest(questID)
-    if initialized then module:TrackQuest(questID, true) end
+    if self:IsReady() then module:TrackQuest(questID, true) end
 end
 
 -- Navigation adds its settings before the display extensions append theirs.
@@ -59,21 +74,16 @@ function host:RegisterSettingsSpec(key, spec)
     self.settingsSpec = spec
 end
 
-function host:Command(message)
-    local command, rest = (message or ""):match("^%s*(%S+)%s*(.-)%s*$")
-    command = command and command:lower() or ""
-    if command == "" or command == "settings" then return self:ShowOptions() end
-    if command == "help" then
-        module:CommandHelp()
-        self:Print("/gps preview toggles the arrow preview. Hold Shift to drag the arrow.")
-        self:Print("/gps compass toggles the compass line; /gps arrow toggles the arrow independently.")
-        self:Print("/gps settings | /gps clear | /gps list | /gps status")
-        return
-    end
-    local entry = config.commands[command]
-    if entry then return entry.handler(rest) end
-    self:Print("Unknown command. Use /gps help.")
-end
+host:AddCommand("help", "list every command", function()
+    module:CommandHelp()
+    host:Print("/gps preview toggles the arrow preview. Hold Shift to drag the arrow.")
+    host:Print("/gps compass toggles the compass line; /gps arrow toggles the arrow independently.")
+    host:Print("/gps settings | /gps clear | /gps list | /gps status")
+end)
+
+---------------------------------------------------------------------------
+-- TomTom-style waypoint commands
+---------------------------------------------------------------------------
 
 local owned = {}
 local aliases = {
@@ -123,43 +133,23 @@ function host:RegisterWaypointCommands()
     end
 end
 
-function host:Initialize()
-    if initialized then return end
-    initialized = true
-    BazGPSDB = type(BazGPSDB) == "table" and BazGPSDB or {}
-    self:UpgradeCompassTracking(BazGPSDB)
-    for key, value in pairs(config.defaults) do
-        if BazGPSDB[key] == nil or type(BazGPSDB[key]) ~= type(value) then BazGPSDB[key] = Copy(value) end
-    end
-    if type(BazGPSDB.position) ~= "table" then BazGPSDB.position = nil end
-    SLASH_BAZGPS1, SLASH_BAZGPS2 = "/gps", "/bazgps"
-    SlashCmdList.BAZGPS = function(msg) self:Command(msg) end
-    if self.InitializeRoutes then self:InitializeRoutes() end
-    config.onReady(module)
-    self:InitializeMapPins()
-    self:InitializeCompassQuests()
-    self:InitializeCompassPlaces()
-    self:InitializeCompassCorpse()
-    self:InitializeCompass()
-    self:InitializeFonts()
-    self:InitializeMinimapVisibility()
-    self:InitializeWorldMap()
-    if self.InitializeRouteMap then self:InitializeRouteMap() end
-    if self.InitializeRouteMinimap then self:InitializeRouteMinimap() end
-    self.launcher:Initialize()
-    self:RegisterBlizzardSettings()
-    for _, callback in ipairs(loginCallbacks) do callback() end
-    loginCallbacks = {}
-    if C_AddOns and C_AddOns.IsAddOnLoaded("BazUI") then
-        self:Print("Another addon is also running a navigation arrow. Turn off its arrow and reload to avoid two arrows and competing /way commands.")
-    end
-end
+---------------------------------------------------------------------------
+-- Start-up, in the order the displays depend on each other
+---------------------------------------------------------------------------
 
-local events = CreateFrame("Frame")
-events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("ADDON_LOADED")
-events:SetScript("OnEvent", function(_, event, name)
-    if event == "PLAYER_LOGIN" or (event == "ADDON_LOADED" and name == "BazGPS" and IsLoggedIn()) then
-        host:Initialize()
-    end
+host:OnInitialize(function()
+    if host.InitializeRoutes then host:InitializeRoutes() end
+    config.onReady(module)
+    host:InitializeMapPins()
+    host:InitializeCompassQuests()
+    host:InitializeCompassPlaces()
+    host:InitializeCompassCorpse()
+    host:InitializeCompass()
+    host:InitializeFonts()
+    host:InitializeMinimapVisibility()
+    host:InitializeWorldMap()
+    if host.InitializeRouteMap then host:InitializeRouteMap() end
+    if host.InitializeRouteMinimap then host:InitializeRouteMinimap() end
+    host.launcher:Initialize()
+    host:RegisterBlizzardSettings()
 end)
