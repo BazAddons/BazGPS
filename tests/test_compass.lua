@@ -164,13 +164,26 @@ end}
 dead = true
 BazGPS.corpseEvents.scripts.OnEvent(nil, 'PLAYER_DEAD')
 assert(frame.marker.kind == 'corpse' and module.questID == 7)
-assert(frame.marker.icon.texture == [[Interface\Minimap\POIIcons]])
-near(frame.marker.icon.uv[1], .56640625); near(frame.marker.icon.uv[4], .03515625)
+assert(frame.marker.icon.texture == [[Interface\AddOns\BazGPS\Modules\GPS\Assets\Tracking\Corpse]])
+near(frame.marker.icon.uv[1], 0); near(frame.marker.icon.uv[4], 1)
 frame.marker.scripts.OnEnter(frame.marker)
 BazGPS:UpdateCompassPreview(.3)
 assert(BazGPS.compassPreview.lines[1] == 'Corpse' and frame.title:GetText():find('100 yd',1,true))
 corpseMap = 947; Update() -- parent-map projection after release into another zone
 assert(frame.marker.kind == 'corpse')
+-- The arrow points at the body too, until you choose somewhere else.
+-- (In the game the arrow refreshes itself every 0.05s.)
+local function Both() module:RefreshNavigation(); Update() end
+Both(); assert(module.displayTarget.corpse == true)
+module:TrackQuest(7, true); Both()
+assert(frame.marker.kind == 'quest' and module.displayTarget.questID == 7)
+local grave
+for _, item in ipairs(frame.questMarkers) do if item:IsShown() and item.target and item.target.corpse then grave = item end end
+assert(grave) -- the gravestone stays on the line
+BazGPS:RouteToCompassTarget(grave.target); Both()
+assert(frame.marker.kind == 'corpse' and module.displayTarget.corpse == true)
+BazGPS:OverrideCorpse(true); BazGPS.corpseEvents.scripts.OnEvent(nil, 'PLAYER_DEAD'); Both()
+assert(frame.marker.kind == 'corpse') -- a new death points at the body again
 dead = false; BazGPS.corpseEvents.scripts.OnEvent(nil, 'PLAYER_UNGHOST')
 assert(frame.marker.kind == 'quest' and module.questID == 7 and not BazGPS.compassCorpse)
 near(frame.marker.icon.uv[1], 0); near(frame.marker.icon.uv[2], 1)

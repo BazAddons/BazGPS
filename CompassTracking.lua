@@ -68,6 +68,10 @@ end
 local guards = Option("compassServices", "Guard directions", 40, false, "Remember and show locations you ask city guards about.")
 local dungeons = Option("compassDungeons", "Dungeon entrances", 25, false, "Show nearby dungeon and raid entrances.")
 local pins = Option("compassSavedPins", "Saved waypoints", 26, false, "Show your other saved waypoints within the tracking range.")
+local graveyards = Option("compassGraveyards", "Graveyards while dead", 26.5, true,
+    "While you are dead, show the graveyards and spirit healers near you, alongside your corpse.")
+local party = Option("compassParty", "Party and raid members", 26.6, true,
+    "Show where your group is, in their class colors, with the leader crowned. The game only shares their positions outdoors, not in dungeons.")
 local offscreen = Option("compassOffscreenMarkers", "Show off-screen markers", 18, false,
     "Group destinations outside the compass view at its left and right ends.")
 
@@ -146,6 +150,8 @@ function host:CreateCompassTrackingButton(frame)
             Checkbox(town, guards)
             Checkbox(root, dungeons)
             Checkbox(root, pins)
+            Checkbox(root, graveyards)
+            Checkbox(root, party)
             root:CreateDivider()
             Checkbox(root, offscreen)
             local range = root:CreateButton(("Tracking range (%d yd)"):format(host:GetCompassRange()))

@@ -87,6 +87,28 @@ local function LeftToRight(a, b)
     return tostring(a.questID or a.placeID) < tostring(b.questID or b.placeID)
 end
 
+-- Which icon a stack of overlapping markers shows. Lower comes first.
+-- Without a fixed order the stack showed whichever was a fraction of a
+-- pixel further left, and two places at the same spot traded places as
+-- you moved, flickering between their icons.
+local PRECEDENCE = {
+    corpse = 0.4, graveyard = 0.5, quest = 1, party = 1.5, dungeon = 2, flight = 3,
+    class = 4, profession = 5, trainer = 6,
+    inn = 7, bank = 8, auction = 9, mailbox = 10,
+    repair = 11, stable = 12, reagent = 13, vendor = 14, battlemaster = 15,
+    service = 16,
+}
+local function Rank(point)
+    if point.questID then return PRECEDENCE.quest end
+    return PRECEDENCE[point.placeKind] or 50
+end
+local function Precedence(a, b)
+    local ra, rb = Rank(a), Rank(b)
+    if ra ~= rb then return ra < rb end
+    if a.distance and b.distance and a.distance ~= b.distance then return a.distance < b.distance end
+    return tostring(a.questID or a.placeID) < tostring(b.questID or b.placeID)
+end
+
 local function MarkerX(delta, width, showOffscreen)
     if not delta or (not showOffscreen and math.abs(delta) > PI / 2) then return end
     return math.max(-width / 2, math.min(width / 2, delta * width / PI))
@@ -153,6 +175,13 @@ function host:LayoutCompassQuests(frame, facing, elapsed, active, activeDelta, a
         end
     end
     for _, point in ipairs(self:GetCompassPlaces(elapsed)) do Place(point) end
+    -- Pointed somewhere else while dead: the gravestone stays on the line,
+    -- and clicking it points back at the body.
+    local corpse = self.compassCorpse
+    if corpse and not self:GuidingToCorpse() and not (active and active.corpse) then
+        corpse.placeID, corpse.placeKind = "corpse", "corpse"
+        Place(corpse)
+    end
     AssignTooltip(frame.marker, primary)
     table.sort(entries, LeftToRight)
     -- Cluster overlapping bearings. The badge and tooltip expose every
@@ -168,10 +197,13 @@ function host:LayoutCompassQuests(frame, facing, elapsed, active, activeDelta, a
         used = used + 1
         local marker = frame.questMarkers[used]
         if not marker then marker = self:CreateCompassMarker(frame); frame.questMarkers[used] = marker end
-        self:UpdateCompassMarker(marker, first, elapsed)
+        -- The stack sits where its leftmost marker is, but shows the icon
+        -- that comes first in PRECEDENCE, and lists the rest in that order.
+        table.sort(targets, Precedence)
+        self:UpdateCompassMarker(marker, targets[1], elapsed)
         marker:ClearAllPoints()
         marker:SetPoint("CENTER", frame, "CENTER", first.compassX, 0)
-        marker:SetAlpha(first.behind and .55 or .9)
+        marker:SetAlpha(targets[1].behind and .55 or .9)
         marker:Show()
         AssignTooltip(marker, targets)
     end

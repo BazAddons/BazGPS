@@ -88,9 +88,11 @@ end
 assert(bank and auction and bank.textureIndex==9)
 local marker=BazGPS:CreateCompassMarker(frame)
 BazGPS:UpdateCompassMarker(marker,bank,0)
+-- A guard's direction does not say which service it is: it keeps the game's icon.
 assert(marker.icon.texture==[[Interface\Minimap\POIIcons]] and marker.icon.uv[1]==.1)
+-- A known service wears BazGPS's own drawing over the game's small POI art.
 BazGPS:UpdateCompassMarker(marker,auction,0)
-assert(marker.icon.atlas=='poi-auctionhouse' and marker.icon.uv[1]==0)
+assert(marker.icon.texture==[[Interface\AddOns\BazGPS\Modules\GPS\Assets\Tracking\Auctioneer]] and marker.icon.uv[1]==0)
 C_GossipInfo=nil; Update('ZONE_CHANGED')
 local retained=false
 for _,point in ipairs(BazGPS.compassPlaceVisible) do if point.title=='Bank' then retained=true end end
@@ -114,3 +116,39 @@ assert(clustered)
 C_TaxiMap.GetTaxiNodesForMap=function() error('restricted') end
 Update('TAXI_NODE_STATUS_CHANGED'); assert(#BazGPS.compassPlaceVisible==0)
 assert(addon:GetActiveWaypoint()==target)
+-- Graveyards appear only while you are dead.
+C_TaxiMap.GetTaxiNodesForMap=function() return {} end
+C_DeathInfo={GetGraveyardsForMap=function() return {
+    {graveyardID=9,name='Goldshire graveyard',position=CreateVector2D(.55,.5),textureIndex=4},
+} end}
+local dead=false
+UnitIsDeadOrGhost=function() return dead end
+local function Find(kind) for _,p in ipairs(BazGPS.compassPlaceVisible) do if p.placeKind==kind then return p end end end
+Update('ZONE_CHANGED'); assert(not Find('graveyard'))
+dead=true; Update('PLAYER_DEAD')
+local grave=assert(Find('graveyard')); assert(grave.title=='Goldshire graveyard')
+dead=false; Update('PLAYER_ALIVE'); assert(not Find('graveyard'))
+-- Party members show at any range, in class color, with the leader crowned.
+IsInGroup=function() return true end; IsInRaid=function() return false end
+UnitExists=function(u) return u=='party1' or u=='party2' end
+UnitIsUnit=function() return false end
+UnitIsConnected=function() return true end
+UnitName=function(u) return u=='party1' and 'Anna' or 'Bob' end
+UnitClass=function(u) return 'Class', u=='party1' and 'MAGE' or 'WARRIOR' end
+UnitIsGroupLeader=function(u) return u=='party1' end
+RAID_CLASS_COLORS={MAGE={r=.2,g=.8,b=1},WARRIOR={r=.8,g=.6,b=.4}}
+C_Map.GetPlayerMapPosition=function(_,u)
+    if u=='party1' then return CreateVector2D(.9,.5) elseif u=='party2' then return CreateVector2D(.5,.6) end
+    return CreateVector2D(.5,.5)
+end
+Set('compassPlaceRange',100)
+Update('GROUP_ROSTER_UPDATE')
+local anna,bob
+for _,p in ipairs(BazGPS.compassPlaceVisible) do if p.title=='Anna' then anna=p elseif p.title=='Bob' then bob=p end end
+assert(anna and bob and anna.leader and not bob.leader and anna.distance>100) -- beyond the range, still shown
+BazGPS:UpdateCompassMarker(marker,anna,0)
+assert(marker.icon.texture==[[Interface\CharacterFrame\TempPortraitAlphaMask]] and marker.badge:IsShown())
+BazGPS:UpdateCompassMarker(marker,bob,0)
+assert(not marker.badge:IsShown())
+Set('compassParty',false); Update('GROUP_ROSTER_UPDATE')
+for _,p in ipairs(BazGPS.compassPlaceVisible) do assert(p.placeKind~='party') end

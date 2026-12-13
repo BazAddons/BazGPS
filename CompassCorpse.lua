@@ -36,6 +36,18 @@ local function LocateCorpse()
     end
 end
 
+-- While you are dead the arrow and compass point at your corpse. Choosing
+-- something else yourself - a waypoint, a quest, a compass marker - takes
+-- over until you are alive again; clicking the gravestone goes back to it.
+function host:GuidingToCorpse()
+    return Dead() and not self.corpseOverride
+end
+
+function host:OverrideCorpse(on)
+    if on and not Dead() then return end
+    self.corpseOverride = on or nil
+end
+
 function host:GetCompassCorpse(elapsed)
     if not Dead() then self.compassCorpse = nil; return end
     self.corpseElapsed = (self.corpseElapsed or .2) + elapsed
@@ -64,8 +76,11 @@ function host:InitializeCompassCorpse()
     events:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_DEAD" then
             host.corpseDeathMap = addon:ReadableNumber(C_Map.GetBestMapForUnit("player"))
-        elseif not Dead() then host.corpseDeathMap = nil end
+            host.corpseOverride = nil -- every death starts by pointing at the body
+        elseif not Dead() then host.corpseDeathMap, host.corpseOverride = nil, nil end
         host.corpseElapsed = .2
+        -- The arrow switches to or from the body at once.
+        if addon.RefreshNavigation then addon:RefreshNavigation() end
         host:UpdateCompass(0)
     end)
 end

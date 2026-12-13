@@ -203,7 +203,8 @@ function host:UpdateCompass(elapsed)
     if not facing then self:HideCompassPreview(); return end
     local width = frame:GetWidth()
     LayoutTicks(frame, facing, width)
-    local target = self:GetCompassCorpse(elapsed) or addon.displayTarget
+    local corpse = self:GetCompassCorpse(elapsed)
+    local target = (corpse and self:GuidingToCorpse() and corpse) or addon.displayTarget
     local point = target and not target.corpse and (addon:GetActiveWaypoint() or addon.questTarget) or nil
     self:UpdateCompassMarker(frame.marker, target, elapsed)
     local bearing = target and addon:ReadableNumber(target.bearing)

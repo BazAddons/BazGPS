@@ -34,9 +34,13 @@ end
 
 function host:RouteToCompassTarget(target)
     if not target then return end
-    -- The corpse marker already guides the ghost without replacing the living
-    -- character's saved destination or suggesting unavailable travel abilities.
-    if target.corpse then return end
+    -- The gravestone goes back to guiding the ghost, without replacing the
+    -- living character's saved destination.
+    if target.corpse then
+        self:OverrideCorpse(false)
+        gps:RefreshNavigation()
+        return
+    end
     if target.savedID then
         for _, saved in ipairs(gps:WaypointStore().points) do
             if saved.id == target.savedID then self:ActivateMapPin(saved); return end

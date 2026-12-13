@@ -11,6 +11,24 @@ local trackingIcons = {
     waypoint = "Interface\\Icons\\INV_Misc_Map_01",
 }
 
+-- BazGPS's own 128px drawings, redrawn from the game's art. They win over
+-- the game's atlas and minimap icons, which are 16-32px and blur at
+-- compass size.
+local ART = "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\Tracking\\"
+local ownIcons = {
+    mailbox = ART .. "Mailbox", repair = ART .. "Repair", bank = ART .. "Banker", auction = ART .. "Auctioneer",
+    inn = ART .. "Innkeeper", stable = ART .. "StableMaster", profession = ART .. "Profession",
+    class = "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\Trainers\\Trainer",
+    trainer = "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\Trainers\\Trainer",
+}
+-- Class trainers wear their class. Hunter pet and warlock demon trainers
+-- are listed as classes too, though the game has no icon for either.
+local TRAINERS = "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\Trainers\\"
+local classIcons = { PET = "HUNTER", DEMON = "WARLOCK" }
+for _, token in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
+    classIcons[token] = token
+end
+
 local function Atlas(texture, name, maxSize)
     local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
     if not info then return false end
@@ -41,7 +59,8 @@ function host:UpdateCompassMarker(marker, target, elapsed)
     local placeKind = target and target.placeKind
     local classToken = placeKind == "class" and target.classToken
     local custom = target and host.PinIconTexture(target.pinIcon)
-    local iconKey = custom or classToken or (placeKind and (placeKind .. ":" .. tostring(target.atlas) .. ":" .. tostring(target.textureIndex)))
+    local iconKey = custom or classToken or (placeKind and (placeKind .. ":" .. tostring(target.atlas) .. ":" .. tostring(target.textureIndex)
+        .. ":" .. tostring(target.partyClass) .. ":" .. tostring(target.leader)))
     marker.elapsed = (marker.elapsed or 0) + elapsed
     if marker.ready and marker.questID == questID and marker.corpse == corpse and marker.selected == selected and marker.iconKey == iconKey and marker.elapsed < .1 then return end
     marker.elapsed, marker.questID = 0, questID
@@ -59,7 +78,9 @@ function host:UpdateCompassMarker(marker, target, elapsed)
             marker.poi = poi
             poi:SetPoint("CENTER")
             poi:SetSize(32, 32)
-            poi:SetScale(.75)
+            -- Blizzard draws the circle well inside the button; this size makes
+            -- it about 22 of 24px tall, level with BazGPS's own icons.
+            poi:SetScale(.97)
             poi:EnableMouse(false)
         end
     end
@@ -73,14 +94,18 @@ function host:UpdateCompassMarker(marker, target, elapsed)
     marker.corpse = corpse
     marker.usedPOI = marker.poi ~= nil
     marker.badge:Hide()
+    marker.badge:ClearAllPoints()
+    marker.badge:SetPoint("CENTER")
     marker.icon:Show()
     marker.icon:SetTexCoord(0, 1, 0, 1)
+    marker.icon:SetVertexColor(1, 1, 1)
     if marker.poi then marker.poi:Hide() end
     if corpse then
-        -- Exact gravestone cell used by Blizzard's CorpsePinTemplate.
-        marker.icon:SetTexture("Interface\\Minimap\\POIIcons")
-        marker.icon:SetTexCoord(.56640625, .6328125, .001953125, .03515625)
-        marker.icon:SetSize(20, 20)
+        -- BazGPS's own gravestone, drawn after the one on Blizzard's corpse pin.
+        marker.icon:SetTexture(ART .. "Corpse", "CLAMP", "CLAMP", "TRILINEAR")
+        -- The stone runs nearly edge to edge and is tall and narrow, so it
+        -- reads bigger than the round icons; drawn smaller to sit level.
+        marker.icon:SetSize(21, 21)
     elseif questID and marker.poi then
         marker.icon:Hide()
         marker.poi:SetQuestID(questID)
@@ -102,8 +127,28 @@ function host:UpdateCompassMarker(marker, target, elapsed)
     elseif custom then
         marker.icon:SetTexture(custom)
         marker.icon:SetSize(24, 24)
+    elseif classToken and classIcons[classToken] then
+        marker.icon:SetTexture(TRAINERS .. classIcons[classToken], "CLAMP", "CLAMP", "TRILINEAR")
+        marker.icon:SetSize(24, 24)
     elseif classToken then
+        -- A class this set has no drawing for (another client's classes).
         marker.icon:SetTexture("Interface\\Icons\\ClassIcon_" .. classToken)
+        marker.icon:SetSize(24, 24)
+    elseif placeKind == "party" then
+        -- A dot in their class color; the leader wears a crown.
+        marker.icon:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+        marker.icon:SetSize(13, 13)
+        local color = target.partyClass and RAID_CLASS_COLORS and RAID_CLASS_COLORS[target.partyClass]
+        if color then marker.icon:SetVertexColor(color.r, color.g, color.b) else marker.icon:SetVertexColor(.4, .7, 1) end
+        if target.leader then
+            marker.badge:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
+            marker.badge:SetSize(12, 12)
+            marker.badge:ClearAllPoints()
+            marker.badge:SetPoint("BOTTOM", marker.icon, "TOP", 0, -2)
+            marker.badge:Show()
+        end
+    elseif placeKind and ownIcons[placeKind] then
+        marker.icon:SetTexture(ownIcons[placeKind], "CLAMP", "CLAMP", "TRILINEAR")
         marker.icon:SetSize(24, 24)
     elseif placeKind then
         local painted = target.atlas and Atlas(marker.icon, target.atlas, 24)

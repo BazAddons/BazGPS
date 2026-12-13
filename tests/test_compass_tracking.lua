@@ -112,7 +112,7 @@ if clientVersion == "1.60.1" then
         local trainer = assert(Find("class"))
         assert(trainer.classToken == token)
         host:UpdateCompassMarker(art, trainer, 0)
-        assert(art.icon.texture == "Interface\\Icons\\ClassIcon_"..token)
+        assert(art.icon.texture == "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\Trainers\\"..token)
         return trainer
     end
     local mage = CheckTrainer("MAGE")
@@ -123,7 +123,7 @@ if clientVersion == "1.60.1" then
     C_AreaPoiInfo = nil
     CheckTrainer("WARRIOR")
     host:UpdateCompassMarker(art, mining, 0)
-    assert(art.icon.texture == "Interface\\Minimap\\Tracking\\Profession")
+    assert(art.icon.texture == "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\Tracking\\Profession")
     UnitClass = function() return "Mage", "MAGE" end
     map, px, py = 1432, .339, .509
     Set("compassPlaceRange", 500)
@@ -306,3 +306,16 @@ Set("compassOffscreenMarkers", true)
 Layout(0)
 assert(frame.marker:IsShown() and #frame.marker.tooltipTargets == 4)
 assert(#frame.questMarkers[1].tooltipTargets == 2)
+
+-- A stack shows the same icon whichever of its places is further left:
+-- a mailbox and a trainer at one spot must not trade places as you move.
+local mail = {placeID="mail", placeKind="mailbox", title="Mailbox", bearing=math.rad(-40), distance=20}
+local mage = {placeID="mage", placeKind="class", title="Mage trainer", bearing=math.rad(-39.5), distance=25}
+host.GetCompassPlaces = function() return {mail, mage} end
+Set("compassOffscreenMarkers", false)
+for _, nudge in ipairs({0, 1, -1}) do
+    mage.bearing = math.rad(-40 + nudge)
+    host:LayoutCompassQuests(frame, 0, 0, {title="Active pin"}, nil)
+    assert(frame.questMarkers[1].target == mage, "stack keeps the trainer icon")
+    assert(frame.questMarkers[1].tooltipTargets[1] == mage and frame.questMarkers[1].tooltipTargets[2] == mail)
+end

@@ -26,7 +26,13 @@ local function SetNativeQuest(id)
     end
 end
 
+-- A destination you choose while dead replaces the corpse guidance.
+local function ChoseWhileDead()
+    if BazGPS.OverrideCorpse then BazGPS:OverrideCorpse(true) end
+end
+
 function addon:ActivateWaypoint(point)
+    ChoseWhileDead()
     self:WaypointStore().active = point.id
     self.questID, self.questTarget, self.questExplicit = nil, nil, nil
     self.navigationMuted, self.previewing = false, false
@@ -75,6 +81,7 @@ function addon:ClearNavigation(remove)
     self.questID, self.questTarget, self.previewing = nil, nil, false
     self.questExplicit = nil
     self.navigationMuted = true
+    ChoseWhileDead()
     SetNativeQuest(0)
     self:RefreshNavigation()
 end
@@ -141,6 +148,7 @@ end
 function addon:TrackQuest(questID, explicit)
     self.questID = questID and questID > 0 and questID or nil
     self.questExplicit = self.questID and explicit ~= false or nil
+    if explicit ~= false then ChoseWhileDead() end
     self.questTarget = nil
     self:WaypointStore().active = nil
     self.navigationMuted, self.previewing = false, false
@@ -171,6 +179,15 @@ function addon:RefreshNavigation()
         if BazGPS.Routes then BazGPS.Routes:Stop() end
         self:RefreshArrowText()
         f:Show()
+        return
+    end
+    local host = BazGPS
+    local corpse = host.GuidingToCorpse and host:GuidingToCorpse() and host:GetCompassCorpse(.05)
+    if corpse then
+        if host.Routes then host.Routes:Stop() end
+        self.displayTarget = { title = corpse.title, bearing = corpse.bearing, distance = corpse.distance, corpse = true }
+        f:Show()
+        self:RefreshArrowText()
         return
     end
     local point = self:GetActiveWaypoint() or (self.questExplicit and self.questTarget)
