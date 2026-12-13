@@ -11,6 +11,7 @@
 
 Libs/BazSettings.lua
 Libs/BazLauncher.lua
+Libs/BazShared.lua
 Runtime.lua
 Navigation/Core.lua
 Navigation/Arrow.lua
