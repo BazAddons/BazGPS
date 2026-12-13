@@ -36,7 +36,6 @@ CompassPlaces.lua
 CompassCorpse.lua
 Fonts.lua
 Minimap.lua
-MinimapButton.lua
 Launcher.lua
 Routes/Bootstrap.lua
 Routes/Vendor/Constants.lua
