@@ -57,11 +57,7 @@ local function Setting(key, label, order, kind, extra)
 end
 Setting("fontFace", "Font", 1, "select", {
     desc = "Used by the arrow and compass. Fonts are checked against this client's language.",
-    values = function()
-        local values = { game = "Game default" }
-        for _, face in ipairs(Theme.FontFaces()) do values[face.key] = face.key == "baz" and "DorisPP" or face.label end
-        return values
-    end,
+    values = function() return Theme.FontChoices() end,
 })
 Setting("fontSize", "Text size", 2, "slider", { min = 8, max = 24, step = 1,
     desc = "Text size before compass scaling. Applies to both navigation displays." })
