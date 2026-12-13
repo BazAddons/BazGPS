@@ -1,8 +1,7 @@
 # BazGPS
 
 A self-contained waypoint arrow, compass, and smooth terrain map for World of Warcraft.
-Originally extracted from BazUI's APS module; maintained here as an independent addon.
-Supports Retail and Forever. BazUI, BazCore and TomTom are not required.
+Supports Retail and Forever, with nothing else to install. TomTom is not required.
 Waypoint storage and the 108-direction arrow renderer are owned by this addon.
 Forever also has travel routing using an embedded adaptation of Mapzeroth's
 MIT-licensed engine and data. Retail uses direct guidance and has no Routes tab.
@@ -171,13 +170,12 @@ its target in BazGPS and suppress its original arrow. Disabling the integration
 restores its display. The provider remains responsible for any route guidance.
 
 Install the ZIP into `Interface/AddOns` with `BazGPS/BazGPS.toc` directly inside.
-If BazUI is installed, disable its APS module and reload to avoid competing
-arrows and command handlers. Existing BazUI settings are not read or modified.
+If another navigation addon draws its own arrow and claims `/way`, turn that part off
+and reload to avoid competing arrows and commands.
 v011 has been tested in game on Forever. Automated behavior checks cover both clients;
 Retail still needs in-game confirmation.
 
-Development: edit the addon files directly in this repository. No BazUI checkout or
-extraction step is required. Install test dependencies with
+Development: edit the addon files directly in this repository. Install test dependencies with
 `python -m pip install -r tests/requirements.txt`, then run `python tests/validate.py`.
 See [RELEASING.md](RELEASING.md) for version tags and CurseForge publishing.
 `extraction.json` preserves the original extraction provenance.

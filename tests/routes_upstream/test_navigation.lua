@@ -242,7 +242,7 @@ check(math.abs(m.progress - 0.5) < 1e-9, "the bar runs over both: half way at 15
 m = N:Update(at("TAXI_4", 0.002, 0, { now = 320 }))
 check(m.finished, "landing at the end finishes the trip")
 check(timed[#timed].planned == 300 and math.abs(timed[#timed].actual - 310) < 1e-9, "and the flight is timed against the ticket, not one step")
-check(timed[#timed].from == "TAXI_2" and timed[#timed].to == "TAXI_4", "and is labelled with where the ticket began, not where the skipped-to step did")
+check(timed[#timed].from == "TAXI_2" and timed[#timed].to == "TAXI_4", "and is labeled with where the ticket began, not where the skipped-to step did")
 
 -- The player takes the flight the route said: nothing changes.
 N:Start(entry, twoFlights)
@@ -263,7 +263,7 @@ m = N:Update(at("TAXI_8", 0.002, 0, { now = 200 }))
 check(m.replan and m.entry == entry, "landing asks for a new route to the same destination")
 check(not N:IsActive(), "and the old trip is done with")
 
--- A flight that never leaves (no money, cancelled) changes nothing.
+-- A flight that never leaves (no money, canceled) changes nothing.
 N:Start(entry, twoFlights)
 N:Update(at("TAXI_2"))
 N:OnTakeTaxi({ "TAXI_8" }, 5)

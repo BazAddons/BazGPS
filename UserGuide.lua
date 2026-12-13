@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 local guide = {
     title = "BazGPS",
-    intro = "Waypoint navigation with an arrow, a thin compass line, or both. BazGPS works independently of BazUI, BazBars and other navigation addons.",
+    intro = "Waypoint navigation with an arrow, a thin compass line, or both. BazGPS works on its own, with nothing else to install.",
     pages = {
         { title = "Getting started", blocks = {
             { type = "list", items = {
@@ -65,7 +65,7 @@ local guide = {
         } },
         { title = "Quests and integrations", blocks = {
             { type = "paragraph", text = "Tracking a saved waypoint clears the supertracked quest. Selecting a new supertracked quest switches guidance to that quest and keeps your pin saved. Right-clicking the arrow clears the active selection. Optional TomTom and Zygor integrations can also supply a destination." },
-            { type = "note", text = "If BazUI is also loaded, disable its APS module and reload to avoid duplicate arrows and competing waypoint commands." },
+            { type = "note", text = "If another navigation addon draws its own arrow, turn that part of it off and reload to avoid duplicate arrows and competing waypoint commands." },
         } },
     },
 }

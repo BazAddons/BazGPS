@@ -176,7 +176,7 @@ function M:Tick(elapsed)
                     local to=a.along/ypp+math.sqrt((x2-ax)^2+(y2-ay)^2)
                     self:Line(look,x1,y1,x2,y2,from,to,5*unit,done and .22 or active and .95 or .6,active and animate and piece.style~="boat")
                 end
-                -- Keep the native player arrow readable in the centre.
+                -- Keep the native player arrow readable in the center.
                 local x1,y1,x2,y2=geometry.ClipCircle(part[1],part[2],part[3],part[4],8*unit)
                 if x1 then Draw(part[1],part[2],x1,y1); Draw(x2,y2,part[3],part[4])
                 else Draw(unpack(part)) end

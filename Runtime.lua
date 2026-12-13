@@ -151,7 +151,7 @@ function host:Initialize()
     for _, callback in ipairs(loginCallbacks) do callback() end
     loginCallbacks = {}
     if C_AddOns and C_AddOns.IsAddOnLoaded("BazUI") then
-        self:Print("If BazUI's APS module is enabled, disable it and reload to avoid two navigation arrows and competing /way commands.")
+        self:Print("Another addon is also running a navigation arrow. Turn off its arrow and reload to avoid two arrows and competing /way commands.")
     end
 end
 

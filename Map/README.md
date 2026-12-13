@@ -35,8 +35,8 @@ the native layer's tile sizes and power-of-two texture padding. Blizzard retains
 its explored-area state; unsupported artwork retains the normal map. Terrain
 tiles are already fully revealed regardless of this toggle.
 
-Reveal indexes are adapted from BazUI's `Modules/Map/Data/Forever/Reveal.lua`
-(OpenMap, client 1.60.1.70245) and [OpenMap's Retail reveal index](https://github.com/openmap-world/openmap/blob/main/OpenMap/Data/Retail/Reveal.lua)
+Reveal indexes are adapted from OpenMap's Forever reveal index
+(client 1.60.1.70245) and [OpenMap's Retail reveal index](https://github.com/openmap-world/openmap/blob/main/OpenMap/Data/Retail/Reveal.lua)
 (client 12.1.5.70448, retrieved December 6, 2026). `Data/ForeverDungeons.lua` in
 the addon root extracts entrance coordinates from [OpenMap's Forever places](https://github.com/openmap-world/openmap/blob/main/OpenMap/Data/Forever/Places.lua),
 retrieved on the same date. These data retain OpenMap's MIT license.

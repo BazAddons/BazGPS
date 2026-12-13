@@ -1,7 +1,7 @@
 # Releasing BazGPS
 
-This is the standalone addon source. Edit these files directly; BazUI is not
-needed to develop, test, install, or publish BazGPS.
+This is the addon source. Edit these files directly; nothing else is needed
+to develop, test, install, or publish BazGPS.
 
 ## One-time publishing setup
 

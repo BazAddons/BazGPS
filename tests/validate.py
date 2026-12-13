@@ -347,7 +347,7 @@ rt.execute('''
     menu.buttons['Edit pin...']()
     assert(BazGPS.pinEditor.point==point)
     local original=point.title
-    BazGPS.pinEditor.edit:SetText('Cancelled name')
+    BazGPS.pinEditor.edit:SetText('Canceled name')
     BazGPS.pinEditor.cancel.scripts.OnClick()
     assert(point.title==original and BazGPS.pinEditor.point==nil)
     menu.buttons['Edit pin...']()

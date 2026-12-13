@@ -83,7 +83,7 @@
 
 # 001-preview
 
-- Extracted BazUI's APS navigation and original arrow art into standalone BazGPS.
+- First release: waypoint navigation with the original arrow art.
 - Added an independent database, native settings, waypoint paste window and /gps commands.
 - Kept waypoint parsing, saved destinations, distance, ETA, preview and Shift-drag positioning.
 - Kept optional TomTom and Zygor target integrations, off by default.
