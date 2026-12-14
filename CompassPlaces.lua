@@ -238,11 +238,15 @@ function host:CollectCompassParty()
             if x and y and name and (x ~= 0 or y ~= 0) then
                 local instance, north, west = World(map, x, y)
                 if instance then
-                    local _, class = SafeCall(UnitClass, unit)
+                    -- UnitClass's class is its second answer, which SafeCall
+                    -- (one answer) would drop.
+                    local ok, _, class = pcall(UnitClass, unit)
+                    if not ok then class = nil end
                     partyPoints[#partyPoints + 1] = { placeID = "party:" .. name, placeKind = "party",
                         category = raid and labels.raid or labels.party, title = name, map = map, x = x, y = y,
                         selected = false, instance = instance, north = north, west = west,
-                        partyClass = Text(class), leader = SafeCall(UnitIsGroupLeader, unit) == true }
+                        partyClass = Text(class), leader = SafeCall(UnitIsGroupLeader, unit) == true,
+                        unit = unit, visible = SafeCall(UnitIsVisible, unit) == true }
                 end
             end
         end

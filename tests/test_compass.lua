@@ -134,6 +134,16 @@ local east = assert(frame.questMarkers[1])
 assert(#frame.questMarkers == 1 and east.count:GetText() == '2')
 assert(east.icon.atlas == 'UI-QuestPoi-QuestNumber' and east.selected == false)
 assert(east.mouse and east.mouseMotion and not east.propagateClicks and not frame.mouse)
+-- In combat the game refuses the click setting, so it waits for combat
+-- to end instead of being blocked.
+local outOfCombat = InCombatLockdown
+InCombatLockdown = function() return true end
+local fresh = CreateFrame('Button')
+BazGPS:EnableCompassTooltip(fresh)
+assert(fresh.propagateClicks == nil and fresh.mouse)
+InCombatLockdown = outOfCombat
+BazGPS.compassCombatWatch.scripts.OnEvent(BazGPS.compassCombatWatch, 'PLAYER_REGEN_ENABLED')
+assert(fresh.propagateClicks == false)
 east.scripts.OnEnter(east)
 Update()
 local function PreviewText()

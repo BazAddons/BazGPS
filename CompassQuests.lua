@@ -3,6 +3,28 @@ local host = BazGPS
 local addon = host:GetModule("GPS")
 local PI = math.pi
 
+-- The game won't let addons change how a button passes clicks on while
+-- you're in combat, and compass markers are made whenever a new quest
+-- point appears, combat or not. A new button already keeps its clicks,
+-- so in combat the setting simply waits until combat ends.
+local waitingMarkers = {}
+local combatWatch = CreateFrame("Frame")
+host.compassCombatWatch = combatWatch
+combatWatch:SetScript("OnEvent", function(self)
+    for marker in pairs(waitingMarkers) do marker:SetPropagateMouseClicks(false) end
+    wipe(waitingMarkers)
+    self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+end)
+
+local function KeepClicks(marker)
+    if InCombatLockdown() then
+        waitingMarkers[marker] = true
+        combatWatch:RegisterEvent("PLAYER_REGEN_ENABLED")
+    else
+        marker:SetPropagateMouseClicks(false)
+    end
+end
+
 function host:EnableCompassTooltip(marker)
     local function HideTooltip(self)
         host:HideCompassPreview(self)
@@ -32,7 +54,7 @@ function host:EnableCompassTooltip(marker)
     -- click-through. Set these after scripts, which can enable mouse input.
     marker:EnableMouse(true)
     marker:EnableMouseMotion(true)
-    marker:SetPropagateMouseClicks(false)
+    KeepClicks(marker)
 end
 
 local function AssignTooltip(marker, targets)

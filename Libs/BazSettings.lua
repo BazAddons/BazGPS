@@ -5,6 +5,47 @@
 local _, private = ...
 local Library = { version = 1 }
 if private then private.BazSettings = Library end
+
+---------------------------------------------------------------------------
+-- The collapse icon: one look for everything that folds, in every addon
+--
+-- The game's own round button, as its quest log headers use it. A client
+-- without that art gets the old plus and minus instead.
+--   Library.CreateCollapseIcon(parent, size, collapsed) -> texture
+--   Library.SetCollapseIcon(texture, collapsed)
+-- The icon lights up while the mouse is over parent, when parent is a
+-- button.
+---------------------------------------------------------------------------
+local COLLAPSE_EXPANDED = "common-button-collapseexpand-up"
+local COLLAPSE_COLLAPSED = "common-button-collapseexpand-down"
+local COLLAPSE_HOVER = "common-button-collapseexpand-hover"
+
+local function HasAtlas(name)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
+end
+
+function Library.SetCollapseIcon(texture, collapsed)
+    local atlas = collapsed and COLLAPSE_COLLAPSED or COLLAPSE_EXPANDED
+    if HasAtlas(atlas) then
+        texture:SetAtlas(atlas)
+    else
+        texture:SetTexture(collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+    end
+end
+
+function Library.CreateCollapseIcon(parent, size, collapsed)
+    local icon = parent:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(size or 16, size or 16)
+    if HasAtlas(COLLAPSE_HOVER) then
+        local glow = parent:CreateTexture(nil, "HIGHLIGHT")
+        glow:SetAtlas(COLLAPSE_HOVER)
+        glow:SetAllPoints(icon)
+        glow:SetBlendMode("ADD")
+        icon.glow = glow
+    end
+    Library.SetCollapseIcon(icon, collapsed)
+    return icon
+end
 local function DefaultTheme(options)
 local Theme = {}
 -- The saved font choices: a table, or a function that returns one (for
@@ -1865,12 +1906,8 @@ function O.RenderListRows(listContent, rows, opts)
         -- Plus/minus chevron for parent rows. Positioned a hair left
         -- of the text so it doesn't visually float away from the row.
         if isParent then
-            local arrow = row:CreateTexture(nil, "OVERLAY")
-            arrow:SetSize(14, 14)
+            local arrow = Library.CreateCollapseIcon(row, 14, not spec.expanded)
             arrow:SetPoint("LEFT", indent - 2, 0)
-            arrow:SetTexture(spec.expanded
-                and "Interface\\Buttons\\UI-MinusButton-Up"
-                or  "Interface\\Buttons\\UI-PlusButton-Up")
             indent = indent + 16
         end
 
@@ -4124,14 +4161,8 @@ local function CreateCollapsibleWidget(parent, opt, contentWidth)
     hoverBg:Hide()
 
     -- [+]/[-] icon
-    local icon = header:CreateTexture(nil, "OVERLAY")
-    icon:SetSize(14, 14)
+    local icon = Library.CreateCollapseIcon(header, 14, isCollapsed)
     icon:SetPoint("LEFT", 2, 0)
-    if isCollapsed then
-        icon:SetTexture("Interface\\Buttons\\UI-PlusButton-Up")
-    else
-        icon:SetTexture("Interface\\Buttons\\UI-MinusButton-Up")
-    end
 
     -- Title text
     local title = header:CreateFontString(nil, "OVERLAY")
@@ -4187,7 +4218,7 @@ local function CreateCollapsibleWidget(parent, opt, contentWidth)
         isCollapsed = not isCollapsed
         SaveCollapsibleState(key, isCollapsed)
         if isCollapsed then
-            icon:SetTexture("Interface\\Buttons\\UI-PlusButton-Up")
+            Library.SetCollapseIcon(icon, true)
             AnimateCollapse(body, body:GetHeight(), 0.001, body:GetAlpha(), 0, 0.18, function()
                 UpdateOuterHeight()
             end)
@@ -4199,7 +4230,7 @@ local function CreateCollapsibleWidget(parent, opt, contentWidth)
                 if tickElapsed > 0.3 then self:SetScript("OnUpdate", nil) end
             end)
         else
-            icon:SetTexture("Interface\\Buttons\\UI-MinusButton-Up")
+            Library.SetCollapseIcon(icon, false)
             AnimateCollapse(body, body:GetHeight(), bodyContentH, body:GetAlpha(), 1, 0.20, function()
                 UpdateOuterHeight()
             end)
@@ -5508,7 +5539,9 @@ do -- Core/Options/UserGuide.lua
 -- nests a collapsible is flattened into a heading and what was inside it -
 -- a page you scroll has no use for things that fold.
 --
--- Text supports WoW escape codes (|cffxxxxxx...|r for colors).
+-- Text supports WoW escape codes (|cffxxxxxx...|r for colors), and two
+-- shorthands: **words** in gold, {setting:key} for a setting's name and
+-- {default:key} for its starting value (see "Manual text markup" below).
 ---------------------------------------------------------------------------
 
 local guides = {}      -- [addonName] = guide table
@@ -5586,12 +5619,114 @@ local function NormalizeGuide(guide)
     return { title = guide.title, intro = guide.intro, pages = pages }
 end
 
+---------------------------------------------------------------------------
+-- Manual text markup
+--
+-- Two shorthands any manual text can use (paragraphs, list items, table
+-- cells, notes), so manuals don't carry color codes by hand:
+--
+--   **Shift-click**        a key, command or name, in gold
+--   {setting:fontSize}     a setting's name, read from the addon's own
+--                          settings (so the manual can't call it by a
+--                          name it no longer has), in gold
+--   {setting:petPlates|Pets}  the same, for a setting only some game
+--                          versions have: "Pets" where it's missing
+--   {default:fontSize}     a setting's starting value: On or Off, the
+--                          choice's name, a percent or the number
+--
+-- A {setting:...} that names no setting (and has no fallback) shows in
+-- red with a "?", and
+-- :UserGuideProblems(addonName) lists them, so a test can catch it.
+---------------------------------------------------------------------------
+
+local HIGHLIGHT = "|cffffd700"
+
+local function FindEntry(spec, key)
+    for _, entry in ipairs(spec and spec.entries or {}) do
+        if entry.key == key then return entry end
+    end
+end
+
+-- A setting's entry: the guide's own addon first, then any other.
+local function SettingEntry(addonName, key)
+    local entry = FindEntry(BazUI.GetSettingsSpec and BazUI:GetSettingsSpec(addonName), key)
+    if entry then return entry end
+    for _, spec in pairs(BazUI._SettingsSpecs or {}) do
+        entry = FindEntry(spec, key)
+        if entry then return entry end
+    end
+end
+
+-- A setting's starting value, as a player reads it: On or Off, the name
+-- of a choice, a percent, or the number.
+local function DefaultText(addonName, key)
+    local value = BazUI.defaults and BazUI.defaults[key]
+    if value == nil then return end
+    local entry = SettingEntry(addonName, key)
+    if type(value) == "boolean" then return value and "On" or "Off" end
+    if entry and entry.values then
+        local values = entry.values
+        if type(values) == "function" then values = values() end
+        if type(values) == "table" and values[value] ~= nil then return tostring(values[value]) end
+    end
+    if type(value) == "number" and entry and entry.format == "percent" then
+        return string.format("%d%%", value * 100 + 0.5)
+    end
+    if type(value) == "number" or type(value) == "string" then return tostring(value) end
+end
+
+-- A setting's label.
+local function SettingLabel(addonName, key)
+    local entry = SettingEntry(addonName, key)
+    local label = entry and entry.label
+    if type(label) == "function" then label = label() end
+    return label
+end
+
+local function Markup(addonName, text, problems)
+    text = text:gsub("{setting:([%w_]+)|?([^}]*)}", function(key, fallback)
+        local label = SettingLabel(addonName, key)
+        if not label and fallback ~= "" then return HIGHLIGHT .. fallback .. "|r" end
+        if not label then
+            if problems then problems[#problems + 1] = key end
+            return "|cffff4040" .. key .. "?|r"
+        end
+        return HIGHLIGHT .. label .. "|r"
+    end)
+    text = text:gsub("{default:([%w_]+)}", function(key)
+        local shown = DefaultText(addonName, key)
+        if not shown then
+            if problems then problems[#problems + 1] = key end
+            return "|cffff4040" .. key .. "?|r"
+        end
+        return shown
+    end)
+    text = text:gsub("%*%*(.-)%*%*", HIGHLIGHT .. "%1|r")
+    return text
+end
+
+-- A copy of a block with its text marked up, however deep the text sits
+-- (list items, table rows).
+local function Marked(addonName, value, problems)
+    if type(value) == "string" then
+        if value:find("**", 1, true) or value:find("{setting:", 1, true) or value:find("{default:", 1, true) then
+            return Markup(addonName, value, problems)
+        end
+        return value
+    end
+    if type(value) ~= "table" then return value end
+    local copy = {}
+    for key, item in pairs(value) do copy[key] = Marked(addonName, item, problems) end
+    return copy
+end
+
 -- The options table the page is drawn from.
 --
 -- Blocks are copied rather than handed straight over, because the
 -- renderer writes a sort key onto every entry it is given and these
--- tables belong to whoever wrote the guide.
-local function GuideOptions(addonName)
+-- tables belong to whoever wrote the guide. The copy is where the
+-- markup above is applied.
+local function GuideOptions(addonName, problems)
     local guide = NormalizeGuide(guides[addonName] or {})
 
     local blocks = {}
@@ -5602,8 +5737,7 @@ local function GuideOptions(addonName)
 
     local args = {}
     for index, block in ipairs(blocks) do
-        local copy = {}
-        for key, value in pairs(block) do copy[key] = value end
+        local copy = Marked(addonName, block, problems)
         copy.order = index
         args["block" .. index] = copy
     end
@@ -5693,6 +5827,13 @@ BazUI:QueueForLogin(function()
 end)
 
 BazUI._userGuides = guides
+
+-- The {setting:...} names in a manual that match no setting, for tests.
+function BazUI:UserGuideProblems(addonName)
+    local problems = {}
+    GuideOptions(addonName, problems)
+    return problems
+end
 
 ---------------------------------------------------------------------------
 -- BazUI's own built-in user guide

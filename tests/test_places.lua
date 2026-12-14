@@ -136,6 +136,7 @@ UnitIsConnected=function() return true end
 UnitName=function(u) return u=='party1' and 'Anna' or 'Bob' end
 UnitClass=function(u) return 'Class', u=='party1' and 'MAGE' or 'WARRIOR' end
 UnitIsGroupLeader=function(u) return u=='party1' end
+UnitIsVisible=function(u) return u=='party1' end
 RAID_CLASS_COLORS={MAGE={r=.2,g=.8,b=1},WARRIOR={r=.8,g=.6,b=.4}}
 C_Map.GetPlayerMapPosition=function(_,u)
     if u=='party1' then return CreateVector2D(.9,.5) elseif u=='party2' then return CreateVector2D(.5,.6) end
@@ -146,9 +147,36 @@ Update('GROUP_ROSTER_UPDATE')
 local anna,bob
 for _,p in ipairs(BazGPS.compassPlaceVisible) do if p.title=='Anna' then anna=p elseif p.title=='Bob' then bob=p end end
 assert(anna and bob and anna.leader and not bob.leader and anna.distance>100) -- beyond the range, still shown
+-- Their face in a ring of their class color when the game can draw it,
+-- their class icon when they're too far away; the leader is crowned.
+assert(anna.unit=='party1' and anna.visible and not bob.visible)
+assert(anna.partyClass=='MAGE' and bob.partyClass=='WARRIOR') -- their class, for the ring's color
+local portraitOf
+SetPortraitTexture=function(texture,unit) texture.texture='portrait:'..unit; portraitOf=unit end
 BazGPS:UpdateCompassMarker(marker,anna,0)
-assert(marker.icon.texture==[[Interface\CharacterFrame\TempPortraitAlphaMask]] and marker.badge:IsShown())
+assert(portraitOf=='party1' and marker.portrait.texture=='portrait:party1' and marker.portrait:IsShown())
+-- Gray, tinted their class color (Anna is a mage).
+assert(marker.portrait.desaturated and marker.portrait.color[1]==.2 and marker.portrait.color[3]==1)
+assert(marker.ring.texture==[[Interface\Minimap\MiniMap-TrackingBorder]] and marker.ring:IsShown() and marker.ringBg:IsShown() and not marker.icon:IsShown() and marker.badge:IsShown())
 BazGPS:UpdateCompassMarker(marker,bob,0)
-assert(not marker.badge:IsShown())
+assert(marker.classIcon:IsShown() and not marker.portrait:IsShown() and marker.classIcon.uv[1]==0 and marker.classIcon.uv[2]==.25 and not marker.badge:IsShown())
+assert(marker.portrait.masked and not marker.classIcon.masked)
+assert(marker.classIcon.desaturated and marker.classIcon.color[1]==.8 and marker.classIcon.color[2]==.6) -- Bob, a warrior
+-- Another kind of place in the same marker: no ring left behind.
+BazGPS:UpdateCompassMarker(marker,{placeKind='mailbox',title='Mailbox',map=1,x=.5,y=.5},0)
+assert(not marker.portrait:IsShown() and not marker.ring:IsShown() and marker.icon:IsShown())
+-- The hover holds while they walk, and says who they are.
+UnitLevel=function() return 42 end
+UnitHealth=function() return 300 end; UnitHealthMax=function() return 400 end
+BazGPS:UpdateCompassMarker(marker,anna,0)
+BazGPS:BeginCompassPreview(marker)
+for _=1,4 do
+    anna.x, anna.distance = anna.x-.001, (anna.distance or 120)-3
+    BazGPS:UpdateCompassPreview(.1)
+end
+local tip=assert(BazGPS.compassPreview and BazGPS.compassPreview:IsShown() and BazGPS.compassPreview.lines)
+local text=table.concat(tip,'\n')
+assert(tip[1]=='Anna' and text:find('Level 42 Class',1,true) and text:find('Health 75%',1,true) and text:find('Group leader',1,true), text)
+BazGPS:HideCompassPreview()
 Set('compassParty',false); Update('GROUP_ROSTER_UPDATE')
 for _,p in ipairs(BazGPS.compassPlaceVisible) do assert(p.placeKind~='party') end

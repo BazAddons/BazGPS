@@ -104,8 +104,18 @@ for _, key in ipairs({'SetMinMaxValues','SetValueStep','SetObeyStepOnDrag','SetW
     'SetAllPoints','SetTextColor','SetShadowColor','SetShadowOffset','SetJustifyV',
     'SetNormalFontObject','SetHighlightFontObject','SetDisabledFontObject','SetColorTexture',
     'SetFrameLevel','EnableMouseWheel','RegisterForClicks','SetClipsChildren','SetRotation',
-    'SetTextInsets','SetBackdrop','SetDrawLayer','SetAtlas','SetHorizTile','SetVertTile','SetSpacing','SetNonSpaceWrap','SetVertexColor','SetHitRectInsets','SetMask','SetBlendMode'}) do
+    'SetTextInsets','SetBackdrop','SetDrawLayer','SetAtlas','SetHorizTile','SetVertTile','SetSpacing','SetNonSpaceWrap','SetHitRectInsets','SetMask','SetBlendMode','AddMaskTexture'}) do
     Frame[key] = function() end
+end
+function Frame:SetVertexColor(r, g, b) self.color = {r, g, b} end
+function Frame:SetDesaturated(on) self.desaturated = on end
+function Frame:GetSize() return self:GetWidth(), self:GetHeight() end
+-- Like the game: a masked texture refuses texture coordinates.
+function Frame:SetMask() self.masked = true end
+function Frame:AddMaskTexture() self.masked = true end
+function Frame:SetTexCoord(...)
+    assert(not self.masked, "Cannot set tex coords when texture has mask")
+    self.uv = {...}
 end
 function Frame:CreateFontString(_, _, font)
     local fs = baseCreate(); fs.kind = 'FontString'; fs.regions = {}; fs.children = {}
@@ -115,6 +125,7 @@ end
 function Frame:CreateTexture()
     local region = self:CreateFontString(); region.kind = 'Texture'; return region
 end
+function Frame:CreateMaskTexture() local mask = self:CreateTexture(); mask.kind = 'MaskTexture'; return mask end
 function CreateFrame(kind, name, parent, template)
     local frame = baseCreate(kind, name)
     frame.kind, frame.template = kind or 'Frame', template
@@ -202,3 +213,5 @@ function SettingsTestInstallAPI()
     }
     return categories
 end
+
+wipe = wipe or function(t) for k in pairs(t) do t[k] = nil end return t end

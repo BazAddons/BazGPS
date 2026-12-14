@@ -9,7 +9,8 @@
 -- defaults, change listeners, reset, slash commands and start-up, plus the
 -- small helpers several addons need: the settings-spec builders, the font
 -- picker, a readable-value check, an after-combat queue and a movable
--- marker. Load it after BazSettings and BazSkin.
+-- marker, and error reports (from BazShared). Load it after BazSettings,
+-- BazShared and BazSkin.
 --
 --   BazTip = private.BazHost:Create({
 --       title = "BazTip",                 -- shown in chat and settings
@@ -114,6 +115,19 @@ function BazHost:Create(opts)
     host.commands = {}
     function host:AddCommand(name, desc, handler)
         self.commands[name] = { desc = desc, handler = handler }
+    end
+
+    -- Error reports, shared by every Baz addon (BazShared). The addon's TOC
+    -- names BazErrorsDB in its SavedVariables so the reports are kept.
+    local shared = private.BazShared
+    if shared and shared.Errors then
+        shared.Errors:Register(addonName, {
+            title = host.title, version = host.version, command = slash[1] .. " errors",
+            print = function(text) host:Print(text) end,
+        })
+        host:AddCommand("errors", "show error reports to copy and send in", function(args)
+            shared.Errors:Command(args, addonName)
+        end)
     end
 
     function host:Command(message)

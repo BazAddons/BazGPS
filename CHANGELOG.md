@@ -1,3 +1,11 @@
+# 014
+
+- Party and raid members on the compass show their face in a round frame like the minimap buttons, in gray tinted with their class color, or their class icon when they're too far away to see. Before, every member showed as the same blue dot.
+- Pointing at a party member on the compass shows who they are: level and class, health, and whether they lead the group. It used to vanish while they were moving.
+- Fixed an "Interface action failed because of an AddOn" message when compass markers appeared during combat.
+- The user manual is rewritten to cover every setting, with the route pages shown only on Forever.
+- Error reports are now shared with the other Baz addons: /gps errors still shows them, in a new report window.
+
 # 013
 
 - The compass has redrawn tracking, trainer and gravestone icons. Pet and demon trainers use the hunter and warlock icons, and stacked markers no longer flicker.
