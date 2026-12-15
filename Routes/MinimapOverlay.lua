@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 -- Minimap projection follows Mapzeroth's MIT MinimapLines design (Copyright
 -- 2026 tr0tsky); shared clipping and progress geometry lives in Vendor/MapRoute.
 local addonName = ...

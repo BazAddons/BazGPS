@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 -- Road geometry and tintable textures are from Mapzeroth (MIT), see Vendor/LICENSE.
 local addonName = ...
 local host, routes = BazGPS, BazGPS.Routes

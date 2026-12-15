@@ -180,7 +180,7 @@ Development: edit the addon files directly in this repository. Install test depe
 See [RELEASING.md](RELEASING.md) for version tags and CurseForge publishing.
 `extraction.json` preserves the original extraction provenance.
 
-GPL-2.0-or-later; see LICENSE.
+MIT License; see LICENSE.
 
 Other addons can call `BazGPS:AddWaypoint(mapID, x, y, title)` after login;
 coordinates use the normalized 0..1 range. `GetActiveWaypoint()`,

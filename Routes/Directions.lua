@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 local _, private = ...
 local host, routes = BazGPS, BazGPS.Routes
 if not routes then return end

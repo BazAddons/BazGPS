@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 -- Reveal indexes from OpenMap (MIT); see LICENSE-OpenMap.txt.
 -- Draw only missing artwork beneath Blizzard's exploration pins. Never change
 -- exploration APIs, achievements, or the native provider's texture pool.

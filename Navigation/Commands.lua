@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 -- Independently implemented compatibility syntax; no TomTom dependency.
 local addon = BazGPS:GetModule("GPS")
 local function Trim(s) return (s or ""):match("^%s*(.-)%s*$") end

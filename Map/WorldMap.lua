@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 -- Cursor-anchored logarithmic zoom adapted from OpenMap/Map/WorldMap.lua (MIT).
 -- Copyright (c) 2026 OpenMap contributors. See LICENSE-OpenMap.txt.
 local host = BazGPS

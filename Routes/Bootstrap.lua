@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 local _, private = ...
 local version, _, _, interface = GetBuildInfo()
 -- Forever reports MAINLINE too. Do not enable on Retail or other Classic clients.

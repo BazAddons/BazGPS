@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 -- Standalone additions around the extracted navigation API.
 local host = BazGPS
 local addon = host:GetModule("GPS")

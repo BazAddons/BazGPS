@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 local addon = BazGPS:GetModule("GPS")
 local ATLAS = "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\ForeverPointerMapGold.tga"
 local COUNT, COLS, ROWS = 108, 9, 12

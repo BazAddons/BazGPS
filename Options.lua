@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 local host = BazGPS
 local gps = host:GetModule("GPS")
 host.settingsSpec.sections.compassText = { label = "Compass text", order = 2.5 }

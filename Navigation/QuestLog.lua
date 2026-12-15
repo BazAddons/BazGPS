@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 -- Extracted from BazUI QuestTracker/Data.lua.
 local addon = BazGPS:GetModule("GPS")
 function addon.GetCompassQuestIDs()

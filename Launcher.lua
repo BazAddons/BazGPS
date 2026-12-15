@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 ---------------------------------------------------------------------------
 -- BazGPS: where its settings open from (BazLib's launcher): a minimap
 -- button, the addon compartment menu, or off.
@@ -9,8 +9,7 @@ host.launcher = private.BazLauncher:Create({
     name = "BazGPS", icon = "Interface\\Icons\\INV_Misc_Map_01",
     version = function() return C_AddOns.GetAddOnMetadata("BazGPS", "Version") end,
     store = function() return BazGPSDB end,
-    click = function() host:ShowOptions() end,
-    hints = { "Click for settings" },
+    settings = function() host:ShowOptions() end,
     defaultAngle = 200,
 })
 host.launcher:AddToSettings(host.settingsSpec)

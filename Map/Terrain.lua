@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 -- OpenMap's native minimap tile addressing, adapted to Blizzard's canvas.
 -- Copyright (c) 2026 OpenMap contributors. See LICENSE-OpenMap.txt.
 local M = BazGPS.WorldMap

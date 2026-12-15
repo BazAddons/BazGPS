@@ -5,8 +5,8 @@ Source: https://github.com/tr0tsky0/Mapzeroth
 Revision: `4fbc0e807ce73d623c5e761e28a36c20d426d5b9`
 
 Copyright (c) 2026 tr0tsky. Distributed under the MIT License, reproduced in
-[LICENSE](LICENSE). BazGPS's own files retain their existing GPL-2.0-or-later
-license. The MIT copyright and permission notice remain with these components.
+[LICENSE](LICENSE). BazGPS's own files are also under the MIT License,
+under Baz Studios LLC's copyright. The MIT copyright and permission notice remain with these components.
 
 Included: the routing engine, Forever travel/geometry data, route projection,
 English fallback strings, and tintable route textures in ../Media.

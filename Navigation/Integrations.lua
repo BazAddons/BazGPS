@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 local addon = BazGPS:GetModule("GPS")
 local suppressed = setmetatable({}, { __mode = "k" })
 local zygorFrames = setmetatable({}, { __mode = "k" })

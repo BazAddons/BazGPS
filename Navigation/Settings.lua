@@ -1,4 +1,4 @@
--- SPDX-License-Identifier: GPL-2.0-or-later
+-- SPDX-License-Identifier: MIT
 local addon = BazGPS:GetModule("GPS")
 local function Get(key) return function() return addon:GetSetting(key) end end
 local function Set(key)
