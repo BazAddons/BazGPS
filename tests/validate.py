@@ -17,7 +17,7 @@ toc = (dest / "BazGPS.toc").read_text()
 entries = [line for line in toc.splitlines() if line and not line.startswith("#")]
 assert "RequiredDeps:" not in toc
 assert "## SavedVariables: BazGPSDB" in toc
-assert "16001" in toc and "120105" in toc
+assert "16001" in toc and "120107" in toc
 route_manifest = json.loads((ROOT / "Routes/Vendor/UPSTREAM.json").read_text(encoding="utf-8"))
 for name, record in route_manifest["media"].items():
     asset = (ROOT / "Routes/Media" / name).read_bytes()

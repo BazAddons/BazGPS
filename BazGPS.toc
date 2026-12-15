@@ -1,4 +1,4 @@
-## Interface: 16001, 120105
+## Interface: 16001, 120107
 ## Title: BazGPS
 ## Notes: Independent waypoint arrow, distance and travel estimates. No navigation addon required.
 ## Author: Baz4k
