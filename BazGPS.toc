@@ -2,7 +2,7 @@
 ## Title: BazGPS
 ## Notes: Independent waypoint arrow, distance and travel estimates. No navigation addon required.
 ## Author: Baz4k
-## Version: 015
+## Version: 016
 ## X-License: MIT
 ## X-Curse-Project-ID: 1856613
 ## SavedVariables: BazGPSDB, BazErrorsDB

@@ -191,7 +191,10 @@ function routes:Target(point, fallback)
     target.routeStep = "Step " .. model.index .. "/" .. model.total
     if model.phase == "flying" then target.status = "In flight"
     elseif model.phase == "underway" then target.status = "Aboard transport"
-    elseif model.kind == "ability" then target.status = "Use manually" end
+    elseif model.kind == "ability" then
+        target.status = "Click to use"
+        target.ability = step.source       -- the arrow becomes a button that uses it
+    end
     if model.remaining then target.routeETA = "~" .. engine.Journey:FormatTime(model.remaining) end
     return target
 end

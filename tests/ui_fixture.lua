@@ -103,7 +103,7 @@ for _, key in ipairs({'SetMinMaxValues','SetValueStep','SetObeyStepOnDrag','SetW
     'SetMultiLine','SetAutoFocus','SetFontObject','SetFocus','ClearFocus','SetMaxLetters','HighlightText',
     'SetAllPoints','SetTextColor','SetShadowColor','SetShadowOffset','SetJustifyV',
     'SetNormalFontObject','SetHighlightFontObject','SetDisabledFontObject','SetColorTexture',
-    'SetFrameLevel','EnableMouseWheel','RegisterForClicks','SetClipsChildren','SetRotation',
+    'SetFrameLevel','EnableMouseWheel','RegisterForClicks','SetHighlightAtlas','SetPushedAtlas','SetAttribute','SetCooldown','Clear','SetDrawSwipe','SetClipsChildren','SetRotation',
     'SetTextInsets','SetBackdrop','SetDrawLayer','SetAtlas','SetHorizTile','SetVertTile','SetSpacing','SetNonSpaceWrap','SetHitRectInsets','SetMask','SetBlendMode','AddMaskTexture'}) do
     Frame[key] = function() end
 end

@@ -102,6 +102,7 @@ function addon:CreateNavigationFrame()
     frame.source = BazGPS.Skin.Theme.FontString(frame, "OVERLAY", "GameFontHighlightSmall")
     frame.source:SetWidth(280)
     frame.source:SetJustifyH("CENTER")
+    self:CreateAbilityButton(frame)
     frame:SetScript("OnUpdate", function(_, elapsed) addon:UpdateArrow(elapsed) end)
     self:ResizeArrow()
     frame:Hide()
@@ -115,6 +116,7 @@ function addon:ResizeArrow()
     f:SetSize(size, size * .78)
     f.arrow:SetSize(size, size)
     f.clearButton:SetSize(size * .65, size * .55)
+    f.ability.placed = nil   -- PlaceAbility resizes it
     f.textAnchor:ClearAllPoints()
     f.textAnchor:SetPoint("BOTTOM", f, "CENTER", 0, -size * .27 - 10)
 end
@@ -195,11 +197,190 @@ function addon:UpdateArrow(elapsed)
         self:RefreshNavigation()
     end
     local target = self.displayTarget
-    if target then
+    self:SetAbility(target and target.ability)
+    if target and not (target.ability and self.frame.ability:IsShown()) then
         local angle = self:ReadableNumber(target.angle)
         local bearing = self:ReadableNumber(target.bearing)
         local facing = self:ReadableNumber(GetPlayerFacing())
         if bearing and facing then angle = bearing - facing end
         self:PaintDirection(self.frame.arrow, angle)
     end
+end
+
+---------------------------------------------------------------------------
+-- A route step that says "use your hearthstone" (or a teleport) turns the
+-- arrow into a button that uses it. It's a secure button, so it can only
+-- change out of combat; a change that comes in combat waits until after.
+---------------------------------------------------------------------------
+local HEARTHSTONE = "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\Hearthstone.tga"
+local FALLBACK_ICON = 134414   -- the game's hearthstone icon
+
+local function AbilityKey(source)
+    if type(source) ~= "table" then return nil end
+    return tostring(source.itemID) .. ":" .. tostring(source.spellID) .. ":" .. tostring(source.toy)
+end
+
+-- The hearthstone is drawn as a stone of its own; anything else shows its
+-- icon in an action-button frame.
+local function IsHearthstone(source) return source.method == "hearthstone" and source.itemID == 6948 end
+
+local function AbilityIcon(source)
+    if source.itemID then
+        local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(source.itemID)
+        if icon then return icon end
+    end
+    if source.spellID then
+        local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(source.spellID)
+        if info and info.iconID then return info.iconID end
+    end
+    return FALLBACK_ICON
+end
+
+local function Cooldown(source)
+    if source.itemID then
+        local GetCooldown = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+        if GetCooldown then return GetCooldown(source.itemID) end
+    elseif source.spellID and C_Spell and C_Spell.GetSpellCooldown then
+        local info = C_Spell.GetSpellCooldown(source.spellID)
+        if info then return info.startTime, info.duration end
+    end
+end
+
+-- The button is its own frame on UIParent, not a child of the arrow: a
+-- secure child would lock the arrow itself in combat. Out of combat it
+-- sits over the arrow and follows it; in combat (when nothing here can
+-- be used anyway) it steps aside and the arrow shows again.
+function addon:CreateAbilityButton(frame)
+    local button = CreateFrame("Button", "BazGPSAbilityButton", UIParent, "SecureActionButtonTemplate")
+    frame.ability = button
+    button:SetFrameStrata("MEDIUM")
+    button:SetFrameLevel(frame:GetFrameLevel() + 10)
+    button:RegisterForClicks("LeftButtonUp", "LeftButtonDown", "RightButtonUp", "RightButtonDown")
+    -- Right-click clears the waypoint, as it does on the arrow. The secure
+    -- template calls button.clearWaypoint for a type it doesn't know.
+    button:SetAttribute("type2", "clearWaypoint")
+    button.clearWaypoint = function()
+        if not addon.previewing and addon.displayTarget then addon:ClearNavigation() end
+    end
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetAllPoints()
+    button.border = button:CreateTexture(nil, "OVERLAY")
+    button.border:SetAtlas("UI-HUD-ActionBar-IconFrame")
+    button.border:SetPoint("TOPLEFT", -1, 1)
+    button.border:SetPoint("BOTTOMRIGHT", 1, -1)
+    -- Hover brightens the icon (the stone has no square frame to light up).
+    button.glow = button:CreateTexture(nil, "HIGHLIGHT")
+    button.glow:SetAllPoints(button.icon)
+    button.glow:SetBlendMode("ADD")
+    button.glow:SetAlpha(.35)
+    button:SetScript("OnMouseDown", function(b) b.icon:SetVertexColor(.75, .75, .75) end)
+    button:SetScript("OnMouseUp", function(b) b.icon:SetVertexColor(1, 1, 1) end)
+    button.cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+    button.cooldown:SetAllPoints(button.icon)
+    button:SetScript("OnEnter", function(b)
+        local source = b.source
+        if not source then return end
+        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+        if source.itemID then GameTooltip:SetItemByID(source.itemID)
+        elseif source.spellID then GameTooltip:SetSpellByID(source.spellID) end
+        GameTooltip:AddLine("Click to use it for this step of the route.", .2, 1, .2, true)
+        GameTooltip:AddLine("Right-click to clear the waypoint.", .2, 1, .2, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:RegisterEvent("PLAYER_REGEN_DISABLED")
+    button:RegisterEvent("PLAYER_REGEN_ENABLED")
+    button:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+    button:RegisterEvent("BAG_UPDATE_COOLDOWN")
+    button:SetScript("OnEvent", function(b, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            b:Hide()                       -- still allowed as combat starts
+            frame.arrow:Show()
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            addon:SetAbility(b.wanted)
+        elseif b.source then
+            addon:UpdateAbilityCooldown()
+        end
+    end)
+    frame:HookScript("OnHide", function()
+        if not InCombatLockdown() then button:Hide() end
+    end)
+    button:Hide()
+end
+
+function addon:UpdateAbilityCooldown()
+    local button = self.frame and self.frame.ability
+    if not button or not button.source then return end
+    local start, duration = Cooldown(button.source)
+    start, duration = self:ReadableNumber(start), self:ReadableNumber(duration)
+    local cooling = start and duration and duration > 1.5
+    if cooling then
+        button.cooldown:SetCooldown(start, duration)
+    else
+        button.cooldown:Clear()
+    end
+    button.icon:SetDesaturated(cooling and button.stone or false)
+end
+
+-- Puts the button over the arrow, at the arrow's size. Out of combat only.
+function addon:PlaceAbility()
+    local frame = self.frame
+    local button = frame and frame.ability
+    if not button or not button.source or InCombatLockdown() then return end
+    local x, y = frame:GetCenter()
+    if not x then return end
+    local ratio = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local size = self:ArrowSize() * (button.stone and .75 or .5) * ratio
+    x, y = x * ratio, y * ratio
+    if button.placed ~= x .. ":" .. y .. ":" .. size then
+        button.placed = x .. ":" .. y .. ":" .. size
+        button:ClearAllPoints()
+        button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+        button:SetSize(size, size)
+    end
+    if not button:IsShown() then button:Show() end
+end
+
+function addon:SetAbility(source)
+    local frame = self.frame
+    local button = frame and frame.ability
+    if not button then return end
+    button.wanted = source
+    if InCombatLockdown() then return end   -- PLAYER_REGEN_ENABLED applies it
+    local key = AbilityKey(source)
+    if key == button.key then
+        if source and frame:IsShown() then self:PlaceAbility() end
+        return
+    end
+    button.key, button.source, button.placed = key, source, nil
+    if not source then
+        button:Hide()
+        button:SetAttribute("type", nil)
+        frame.arrow:Show()
+        return
+    end
+    if source.toy and source.itemID then
+        button:SetAttribute("type", "toy")
+        button:SetAttribute("toy", source.itemID)
+    elseif source.itemID then
+        button:SetAttribute("type", "item")
+        button:SetAttribute("item", "item:" .. source.itemID)
+    else
+        button:SetAttribute("type", "spell")
+        button:SetAttribute("spell", source.spellID)
+    end
+    local stone = IsHearthstone(source)
+    local texture = stone and HEARTHSTONE or AbilityIcon(source)
+    button.icon:SetTexture(texture)
+    button.glow:SetTexture(texture)
+    local inset = stone and 0 or .07
+    button.icon:SetTexCoord(inset, 1 - inset, inset, 1 - inset)
+    button.glow:SetTexCoord(inset, 1 - inset, inset, 1 - inset)
+    button.border:SetShown(not stone)
+    -- A dark swipe would show as a square over the stone; it grays out instead.
+    button.cooldown:SetDrawSwipe(not stone)
+    button.stone = stone
+    frame.arrow:Hide()
+    if frame:IsShown() then self:PlaceAbility() end
+    self:UpdateAbilityCooldown()
 end
