@@ -3,7 +3,7 @@
 [![Forever 1.60.1](https://img.shields.io/badge/Forever-1.60.1-c69b3a)](https://www.curseforge.com/wow/addons/bazgps) [![Retail 12.1.7](https://img.shields.io/badge/Retail-12.1.7-0074e0)](https://www.curseforge.com/wow/addons/bazgps) [![Latest Release](https://img.shields.io/github/release-date/BazAddons/BazGPS?label=Latest%20Release&color=2ea44f)](https://github.com/BazAddons/BazGPS/releases/latest) [![website bazaddons.com](https://img.shields.io/badge/website-bazaddons.com-e8590c)](https://bazaddons.com)
 
 A self-contained waypoint arrow, compass, and smooth terrain map for World of Warcraft.
-Supports Retail and Forever, with nothing else to install. TomTom is not required.
+Supports Retail and Forever, with nothing else to install.
 Waypoint storage and the 108-direction arrow renderer are owned by this addon.
 Forever also has travel routing using an embedded adaptation of Mapzeroth's
 MIT-licensed engine and data. Retail uses direct guidance and has no Routes tab.
