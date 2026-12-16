@@ -1,3 +1,9 @@
+# 015
+
+- On Retail, the settings window and the BazSkin trim are gray, to match Retail's own windows. Forever looks the same as before.
+- Works with Retail 12.1.7.
+- Now under the MIT License.
+
 # 014
 
 - Party and raid members on the compass show their face in a round frame like the minimap buttons, in gray tinted with their class color, or their class icon when they're too far away to see. Before, every member showed as the same blue dot.
