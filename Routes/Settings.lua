@@ -60,7 +60,7 @@ entries[#entries + 1] = { key = "routeSteps", label = "Show current route", sect
 entries[#entries + 1] = { key = "routeRecalculate", label = "Recalculate route", section = "routes", order = 15, type = "execute",
     func = function() routes:Invalidate() end }
 entries[#entries + 1] = { key = "routeHelp", section = "routes", order = 16, type = "note",
-    text = "Forever routes use Mapzeroth's MIT-licensed engine and travel data. Times are estimates; terrain and transport data can be incomplete. This version covers roads, flights, public transports, portals, class teleports and hearthstones, not every travel toy or item. You move, cast and choose transport yourself. Retail uses direct guidance and has no Routes tab." }
+    text = "Forever routes use Mapzeroth's MIT-licensed engine and travel data. Times are estimates; terrain and transport data can be incomplete. This version covers roads, flights, public transports, portals, class teleports and hearthstones, not every travel toy or item. You move, cast and choose transport yourself." }
 
 function host:ShowRoute()
     if not routes.window then

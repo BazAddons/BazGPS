@@ -74,7 +74,7 @@ for _,point in ipairs(BazGPS.compassPlacePoints) do
     if point.title=='Stormwind Stockade' then forever=point end
 end
 assert(native and native.atlas=='Dungeon')
-assert((forever~=nil)==(clientVersion=='1.60.1'))
+assert(forever~=nil)
 Set('compassServices',true); Update('DYNAMIC_GOSSIP_POI_UPDATED')
 Set('compassService_auction',true)
 local saved=addon:WaypointStore().services

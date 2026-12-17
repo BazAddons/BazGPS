@@ -1,8 +1,8 @@
 -- Real BazGPS map implementation; simulated native MapCanvas and client data.
 local M = BazGPS.WorldMap
 local function near(a,b) assert(math.abs(a-b)<.00001, tostring(a)..' ~= '..tostring(b)) end
-assert(M.tiles[0] and M.tiles[1]) -- each client loaded its real, private tile index
-assert(M.reveal[clientVersion == '1.60.1' and 2153 or 2])
+assert(M.tiles[0] and M.tiles[1]) -- the client's real, private tile index loaded
+assert(M.reveal[2153])
 for _, pieces in pairs(M.reveal) do
     for key, files in pairs(pieces) do
         local w,h,x,y=key:match('^(%d+):(%d+):(%-?%d+):(%-?%d+)$')

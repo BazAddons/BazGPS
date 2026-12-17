@@ -1,6 +1,9 @@
 -- SPDX-License-Identifier: MIT
 local addon = BazGPS:GetModule("GPS")
 local ATLAS = "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\ForeverPointerMapGold.tga"
+-- Shown instead of the arrow when there's nowhere to point: the quest is
+-- somewhere in a zone, or on another continent.
+local NO_DIRECTION = "Interface\\AddOns\\BazGPS\\Modules\\GPS\\Assets\\NoDirection.tga"
 local COUNT, COLS, ROWS = 108, 9, 12
 local TAU = math.pi * 2
 
@@ -19,11 +22,24 @@ end
 function addon:PaintDirection(texture, angle)
     angle = self:ReadableNumber(angle)
     if not angle then return end
+    if texture._gpsLost then
+        texture._gpsLost, texture._gpsCell = nil, nil
+        texture:SetTexture(ATLAS)
+    end
     local cell = math.floor(angle / TAU * COUNT + 0.5) % COUNT
     if texture._gpsCell == cell then return end
     texture._gpsCell = cell
     local column, row = cell % COLS, math.floor(cell / COLS)
     texture:SetTexCoord(column / COLS, (column + 1) / COLS, row / ROWS, (row + 1) / ROWS)
+end
+
+-- With nowhere to point, show the magnifying glass rather than an arrow
+-- pointing the wrong way.
+function addon:ShowNoDirection(texture)
+    if texture._gpsLost then return end
+    texture._gpsLost, texture._gpsCell = true, nil
+    texture:SetTexture(NO_DIRECTION)
+    texture:SetTexCoord(0, 1, 0, 1)
 end
 
 function addon:CreateNavigationFrame()
@@ -203,7 +219,13 @@ function addon:UpdateArrow(elapsed)
         local bearing = self:ReadableNumber(target.bearing)
         local facing = self:ReadableNumber(GetPlayerFacing())
         if bearing and facing then angle = bearing - facing end
-        self:PaintDirection(self.frame.arrow, angle)
+        -- No direction at all: the glass. A direction the game is hiding
+        -- for the moment (a secret value) keeps the last heading.
+        if target.angle == nil and target.bearing == nil then
+            self:ShowNoDirection(self.frame.arrow)
+        else
+            self:PaintDirection(self.frame.arrow, angle)
+        end
     end
 end
 

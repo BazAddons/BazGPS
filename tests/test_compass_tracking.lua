@@ -95,7 +95,7 @@ assert(services["Only my class"].checked() and services["Only my professions"].c
 services.Mailboxes.click(); services["Repair vendors"].click(); services["Profession trainers"].click()
 assert(not Find("mailbox")) -- Thelsamar mailbox is just outside 100 yards.
 Set("compassPlaceRange", 500)
-if clientVersion == "1.60.1" then
+do
     assert(Find("mailbox") and Find("repair","Morhan Coppertongue"))
     local mining
     for _, place in ipairs(host:GetCompassPlaces(.25)) do
@@ -143,12 +143,10 @@ if clientVersion == "1.60.1" then
     faction = "Horde"; host.compassPlaceDirty = true
     assert(not Find("profession") and not Find("mailbox") and not Find("repair"))
     faction = "Alliance"
-else
-    assert(not Find("profession") and not Find("mailbox") and not Find("repair"))
 end
 
--- Walk the same native POI collection path on Forever and Retail. Both
--- scope switches are independent of the trainer categories and one another.
+-- Walk the native POI collection path. Both scope switches are
+-- independent of the trainer categories and one another.
 LOCALIZED_CLASS_NAMES_MALE.WARRIOR = "Warrior"
 local native = {
     {"Native mage", "poi-classtrainer-mage"}, {"Native warrior", "poi-classtrainer-warrior"},
@@ -166,7 +164,7 @@ assert(Find("profession","Native miner") and Find("profession","Cooking Trainer"
 assert(not Find("profession","Native tailor") and not Find("profession","Unknown trainer"))
 services["Only my class"].click()
 assert(Find("class","Native warrior") and not Find("profession","Native tailor"))
-if clientVersion == "1.60.1" then
+do
     map,px,py=1453,.5,.86
     Set("compassPlaceRange",5000)
     local otherClass

@@ -2,8 +2,8 @@
 ---------------------------------------------------------------------------
 -- BazGPS User Manual
 --
--- Forever has travel routes and Retail does not, so a few rows and one
--- page only appear where they apply. **words** show in gold, and
+-- Travel routes only load on Forever (Routes/Bootstrap.lua), so a few
+-- rows and one page only appear where they apply. **words** show in gold, and
 -- {setting:key} is a setting's name, read from the settings so it
 -- always matches.
 ---------------------------------------------------------------------------

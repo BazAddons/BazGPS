@@ -165,11 +165,43 @@ function addon:FollowSuperTrackedQuest(questID)
     self:TrackQuest(questID, not not replacing)
 end
 
+-- The zone a quest belongs to, when the game gives no spot for it (kill
+-- or gather quests often have none): the quest's map, or else the zone
+-- heading it sits under in the quest log.
+function addon:QuestZone(questID)
+    local map = GetQuestUiMapID and GetQuestUiMapID(questID)
+    local info = map and map > 0 and C_Map.GetMapInfo(map)
+    if info and info.name and info.name ~= "" then return info.name, map end
+    local index = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(questID)
+    if not (index and C_QuestLog.GetInfo) then return end
+    for i = index, 1, -1 do
+        local entry = C_QuestLog.GetInfo(i)
+        if entry and entry.isHeader then return entry.title end
+    end
+end
+
 function addon:UpdateQuestTarget()
     if not self.questID then return end
     local map, x, y = self:ResolveQuestWaypoint(self.questID)
-    self.questTarget = { map = map, x = x, y = y,
+    local zone, zoneMap = self:QuestZone(self.questID)
+    self.questTarget = { map = map, x = x, y = y, zone = zone, zoneMap = zoneMap,
         title = C_QuestLog.GetTitleForQuestID(self.questID) or "Quest" }
+end
+
+-- What to say when there's no direction to point: where it is, as near
+-- as we know.
+function addon:WhereText(point)
+    local zone = point.zone
+    if not zone and point.map then
+        local info = C_Map.GetMapInfo(point.map)
+        zone = info and info.name
+    end
+    if not zone or zone == "" then return "No location given" end
+    local here = C_Map.GetBestMapForUnit("player")
+    local hereInfo = here and C_Map.GetMapInfo(here)
+    local inZone = here and (here == point.zoneMap or here == point.map or (hereInfo and hereInfo.name == zone))
+    if inZone and not point.x then return "Somewhere in " .. zone .. ", no exact spot" end
+    return "In " .. zone
 end
 
 function addon:RefreshNavigation()
@@ -202,7 +234,7 @@ function addon:RefreshNavigation()
             if point.map then bearing, distance = self:VectorToPoint(point) end
             target = { title = point.title, bearing = bearing, distance = distance, pinIcon = point.icon,
                 questID = point == self.questTarget and self.questID or nil,
-                status = not bearing and "Location unavailable on this map" or nil }
+                status = not bearing and self:WhereText(point) or nil }
             if BazGPS.Routes then target = BazGPS.Routes:Target(point, target) end
         end
     end

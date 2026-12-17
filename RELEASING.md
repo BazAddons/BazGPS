@@ -39,7 +39,7 @@ If a tag run fails before upload because the secret is missing, add the secret
 and rerun that failed job. If a run fails after uploading, inspect CurseForge
 and GitHub before retrying so the same version is not uploaded twice.
 
-Tests mock Retail and Forever APIs and cover navigation, pins, settings,
+Tests mock Forever's APIs and cover navigation, pins, settings,
 compass markers, corpse tracking, places, and world-map ownership/zoom.
 They complement in-game testing; they cannot prove rendering or combat safety
 in an actual client.

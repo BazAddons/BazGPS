@@ -1,8 +1,8 @@
-## Interface: 16001, 120107
+## Interface: 16001
 ## Title: BazGPS
 ## Notes: Independent waypoint arrow, distance and travel estimates. No navigation addon required.
 ## Author: Baz4k
-## Version: 016
+## Version: 017
 ## X-License: MIT
 ## X-Curse-Project-ID: 1856613
 ## SavedVariables: BazGPSDB, BazErrorsDB
@@ -88,9 +88,7 @@ Routes/Settings.lua
 Options.lua
 UserGuide.lua
 Map/Data/ForeverMinimap.lua
-Map/Data/RetailMinimap.lua
 Map/Data/ForeverReveal.lua
-Map/Data/RetailReveal.lua
 Map/Geometry.lua
 Map/Terrain.lua
 Map/Exploration.lua

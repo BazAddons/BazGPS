@@ -17,7 +17,7 @@ toc = (dest / "BazGPS.toc").read_text()
 entries = [line for line in toc.splitlines() if line and not line.startswith("#")]
 assert "RequiredDeps:" not in toc
 assert "## SavedVariables: BazGPSDB" in toc
-assert "16001" in toc and "120107" in toc
+assert toc.startswith("## Interface: 16001\n") and "120107" not in toc
 route_manifest = json.loads((ROOT / "Routes/Vendor/UPSTREAM.json").read_text(encoding="utf-8"))
 for name, record in route_manifest["media"].items():
     asset = (ROOT / "Routes/Media" / name).read_bytes()
@@ -89,7 +89,7 @@ BazGPS:TrackQuest(7)
 check(aps.questExplicit and aps.questID==7,'public quest API')
 '''
 test = test.replace("print('GPS: '", extra + "\nprint('GPS: '")
-for client in ("1.60.1", "12.1.5"):
+for client in ("1.60.1",):
     rt = LuaRuntime(unpack_returned_tuples=True)
     rt.globals().clientVersion = client
     rt.execute(test)
@@ -597,14 +597,14 @@ rt.execute(fixture)
 rt.execute((ROOT / "tests/test_compass.lua").read_text(encoding="utf-8"))
 print("PASS: centered scaling/vertical drag, all-log quest tooltips/clustering, corpse priority/restoration")
 
-for client in ("1.60.1", "12.1.5"):
+for client in ("1.60.1",):
     rt = LuaRuntime(unpack_returned_tuples=True)
     rt.globals().clientVersion = client
     rt.execute(fixture)
     rt.execute((ROOT / "tests/test_compass_actions.lua").read_text(encoding="utf-8"))
     print(f"PASS: {client} compass selection, frozen group choices, place projection, pin reuse, drag, pooling and routing")
 
-for client in ("1.60.1", "12.1.5"):
+for client in ("1.60.1",):
     rt = LuaRuntime(unpack_returned_tuples=True)
     rt.globals().clientVersion = client
     rt.execute(fixture)
@@ -616,7 +616,7 @@ for client in ("1.60.1", "12.1.5"):
     rt.execute((ROOT / "tests/test_compass_tracking.lua").read_text(encoding="utf-8"))
     print(f"PASS: {client} tracking menu, quest scopes, unlearned flights, Forever services, distance limits and saved-pin identity")
 
-for client in ("1.60.1", "12.1.5"):
+for client in ("1.60.1",):
     rt = LuaRuntime(unpack_returned_tuples=True)
     rt.globals().clientVersion = client
     rt.execute(fixture)
@@ -642,21 +642,6 @@ rt = LuaRuntime(unpack_returned_tuples=True)
 rt.execute(fixture)
 rt.execute((ROOT / "tests/test_route_minimap.lua").read_text(encoding="utf-8"))
 print("PASS: minimap route projection, zoom, rotation, masks, player clearance, toggle, progress, lifecycle, combat and bounded pools")
-
-rt = LuaRuntime(unpack_returned_tuples=True)
-rt.globals().clientVersion = "12.1.5"
-rt.execute(fixture)
-rt.execute('''
-    assert(BazGPS.Routes == nil and BazGPSDB.routeData == nil)
-    assert(BazGPS.InitializeRouteMap == nil and BazGPSDB.routesMap == nil)
-    assert(BazGPS.InitializeRouteMinimap == nil and BazGPSDB.routesMinimap == nil)
-    assert(BazGPS:GetModule('GPS').config.commands.route == nil)
-    SettingsTestInstallAPI(); BazGPS:ShowOptions()
-    local panel = BazGPS:GetSettingsCanvas('BazGPS')
-    assert(#panel.tabStrip.tabs == 5)
-    for _, tab in ipairs(panel.tabStrip.tabs) do assert(tab.Text:GetText() ~= 'Routes') end
-''')
-print("PASS: Retail has no route engine, data, commands or Routes tab")
 
 from routes_engine import run as validate_route_engine
 validate_route_engine()

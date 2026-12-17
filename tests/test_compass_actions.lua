@@ -147,11 +147,7 @@ choices[1].title=string.rep('Long destination name ',4)
 group:Click()
 assert(picker.rows[1]:GetHeight()>picker.rows[2]:GetHeight() and picker:GetHeight()>smallHeight)
 
-if BazGPS.Routes then
-    setting('routesEnabled',true)
-    flight:Click()
-    assert(BazGPS.Routes.point.title=='Flight master' and BazGPS.Routes.worker,
-        'Forever compass selection starts the real route controller')
-else
-    assert(BazGPS.Routes==nil, 'Retail clicks retain direct guidance without route UI')
-end
+setting('routesEnabled',true)
+flight:Click()
+assert(BazGPS.Routes.point.title=='Flight master' and BazGPS.Routes.worker,
+    'Forever compass selection starts the real route controller')

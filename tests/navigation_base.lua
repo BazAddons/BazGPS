@@ -138,7 +138,15 @@ check(named==1 and BazUIAPSPreview==nil,'preview reuses single navigation frame'
 aps:TrackQuest(7)
 check(aps.questTarget.map==37 and aps.displayTarget.title=='Quest 7','native quest destination')
 aps:TrackQuest(8)
-check(aps.displayTarget.status=='Location unavailable on this map','quest with no coordinates is explicit')
+check(aps.displayTarget.status=='No location given','quest with no coordinates or zone says so')
+GetQuestUiMapID=function(id) if id==9 then return 52 elseif id==10 then return 37 end end
+aps:TrackQuest(9)
+check(aps.displayTarget.status=='In Westfall','quest with only a zone names it')
+aps:TrackQuest(10)
+check(aps.displayTarget.status=='Somewhere in Elwynn Forest, no exact spot','quest in your zone with no spot')
+aps:UpdateArrow(.1)
+check(aps.frame.arrow._gpsLost,'no direction shows the magnifying glass')
+GetQuestUiMapID=nil
 aps:WayCommand('reset all')
 aps:PasteWaypoints('/way 30 40 First\n/tway #52 60 70 Second\n/aps way 10 20 Third\n/run error()')
 check(#aps:WaypointStore().points==3,'multiline paste only executes supported navigation commands')

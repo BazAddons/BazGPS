@@ -1,12 +1,12 @@
 # BazGPS
 
-[![Forever 1.60.1](https://img.shields.io/badge/Forever-1.60.1-c69b3a)](https://www.curseforge.com/wow/addons/bazgps) [![Retail 12.1.7](https://img.shields.io/badge/Retail-12.1.7-0074e0)](https://www.curseforge.com/wow/addons/bazgps) [![Latest Release](https://img.shields.io/github/release-date/BazAddons/BazGPS?label=Latest%20Release&color=2ea44f)](https://github.com/BazAddons/BazGPS/releases/latest) [![website bazaddons.com](https://img.shields.io/badge/website-bazaddons.com-e8590c)](https://bazaddons.com)
+[![Forever 1.60.1](https://img.shields.io/badge/Forever-1.60.1-c69b3a)](https://www.curseforge.com/wow/addons/bazgps) [![Latest Release](https://img.shields.io/github/release-date/BazAddons/BazGPS?label=Latest%20Release&color=2ea44f)](https://github.com/BazAddons/BazGPS/releases/latest) [![website bazaddons.com](https://img.shields.io/badge/website-bazaddons.com-e8590c)](https://bazaddons.com)
 
 A self-contained waypoint arrow, compass, and smooth terrain map for World of Warcraft.
-Supports Retail and Forever, with nothing else to install.
+Made for WoW Forever, with nothing else to install.
 Waypoint storage and the 108-direction arrow renderer are owned by this addon.
-Forever also has travel routing using an embedded adaptation of Mapzeroth's
-MIT-licensed engine and data. Retail uses direct guidance and has no Routes tab.
+It also has travel routing using an embedded adaptation of Mapzeroth's
+MIT-licensed engine and data.
 
 ## Screenshots
 
@@ -56,7 +56,7 @@ Click a compass marker to navigate to it. Numbered groups open a destination
 picker, so you can select any quest or place in that direction. Quest clicks
 select that quest for native supertracking. Repeated place clicks reuse the saved pin.
 Markers stay clickable while the compass is locked; the line between them is
-click-through. On Retail these clicks use direct guidance.
+click-through.
 
 Hover briefly to show a compact preview below the compass's left edge, clear of
 its markers and route text. Groups preview up to three destinations; click the
@@ -174,8 +174,7 @@ restores its display. The provider remains responsible for any route guidance.
 Install the ZIP into `Interface/AddOns` with `BazGPS/BazGPS.toc` directly inside.
 If another navigation addon draws its own arrow and claims `/way`, turn that part off
 and reload to avoid competing arrows and commands.
-v011 has been tested in game on Forever. Automated behavior checks cover both clients;
-Retail still needs in-game confirmation.
+v011 has been tested in game on Forever.
 
 Development: edit the addon files directly in this repository. Install test dependencies with
 `python -m pip install -r tests/requirements.txt`, then run `python tests/validate.py`.
