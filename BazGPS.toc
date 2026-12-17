@@ -5,6 +5,7 @@
 ## Version: 017
 ## X-License: MIT
 ## X-Curse-Project-ID: 1856613
+## X-Wago-ID: QN5Jy76B
 ## SavedVariables: BazGPSDB, BazErrorsDB
 ## OptionalDeps: TomTom, ZygorGuidesViewer
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
