@@ -65,6 +65,87 @@ assert(routes:Description():find("Moonglade target", 1, true), "itinerary retain
 BazGPS:ShowRoute()
 assert(routes.window:IsShown() and routes.window.text:GetText():find("Moonglade target",1,true))
 
+-- Drive the slash handler with the real Moonglade step. The ability lives
+-- under UIParent, so alpha or visibility on the arrow alone cannot disable it.
+do
+    local f, plan = gps.frame, routes.plan
+    local button = f.ability
+    local function Active()
+        assert(f:IsShown() and f:GetAlpha() == 1 and f.clearButton:IsShown())
+        assert(button:IsShown() and button:GetAttribute("spell") == 18960 and button:GetAttribute("type") == "spell")
+        assert(not f.arrow:IsShown() and gps:GetActiveWaypoint() == point, "spell and arrow overlap or lost pin")
+    end
+    local function Hidden()
+        assert(f:GetAlpha() == 0 and not f.clearButton:IsShown() and not f:IsMouseEnabled())
+        assert(not button:IsShown(), "hidden arrow left a live spell " .. tostring(button:GetAttribute("spell")))
+        if not InCombatLockdown() then
+            assert(not button:GetAttribute("type") and not button:GetAttribute("spell"), "stale action")
+        end
+        assert(routes.plan == plan and gps:GetActiveWaypoint() == point, "visibility changed the route")
+    end
+    gps:UpdateArrow(.06)
+    Active()
+    SlashCmdList.BAZGPS("arrow")
+    Hidden()
+    for i = 1, 5 do gps:UpdateArrow(.06); Hidden() end
+    SlashCmdList.BAZGPS("arrow")
+    Active()
+
+    -- Run the registered combat handler before ordinary events. The stub
+    -- permits only the secure snippet to change a locked button.
+    local locked, secure = false, false
+    local original = InCombatLockdown
+    function InCombatLockdown() return locked end
+    for _, name in ipairs({ "SetAttribute", "Show", "Hide", "SetPoint", "ClearAllPoints", "SetSize", "EnableMouse" }) do
+        local method = button[name]
+        button[name] = function(self, ...)
+            assert(not locked or secure, "insecure " .. name .. " in combat")
+            return method(self, ...)
+        end
+    end
+    assert(button.template:find("SecureHandlerStateTemplate", 1, true))
+    local combat, idle = button.stateDrivers.combat:match("^%[combat%]%s*(%w+);%s*(%w+)$")
+    local driver = assert(loadstring("return function(self, newstate) " .. button:GetAttribute("_onstate-combat") .. " end"))()
+    local function Combat(on)
+        locked, secure = on, true
+        driver(button, on and combat or idle)
+        secure = false
+        assert(not button:IsShown(), "an old action was exposed before reconciliation")
+        local event = on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED"
+        for _, widget in ipairs({ f, button }) do
+            if widget.events[event] then widget.scripts.OnEvent(widget, event) end
+        end
+        if on then assert(f.arrow:IsShown() and not button:IsShown(), "no arrow fallback in combat") end
+    end
+    Combat(true)
+    SlashCmdList.BAZGPS("arrow")
+    gps:UpdateArrow(.06)
+    Hidden()
+    Combat(false)
+    Hidden()
+    Combat(true)
+    SlashCmdList.BAZGPS("arrow")
+    gps:UpdateArrow(.06)
+    assert(f:GetAlpha() == 1 and not button:IsShown())
+    SlashCmdList.BAZGPS("arrow")
+    SlashCmdList.BAZGPS("arrow")
+    Combat(false)
+    Active()
+    Combat(true)
+    SlashCmdList.BAZGPS("clear")
+    Combat(false)
+    assert(not button:IsShown() and not button:GetAttribute("type") and not gps:GetActiveWaypoint(), "clear resurrected a spell")
+    InCombatLockdown = original
+    gps:ActivateWaypoint(point)
+    Finish()
+    Active()
+    SlashCmdList.BAZGPS("preview")
+    assert(not button:IsShown() and f.arrow:IsShown(), "preview retained the teleport")
+    SlashCmdList.BAZGPS("preview")
+    Finish()
+    Active()
+end
+
 -- Personal cooldowns and travel preferences feed real graph construction.
 cooldown = true
 routes:Request(point); Finish()

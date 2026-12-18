@@ -42,6 +42,10 @@ function addon:ShowNoDirection(texture)
     texture:SetTexCoord(0, 1, 0, 1)
 end
 
+local function ArrowVisible(frame)
+    return frame.arrowVisible ~= false and frame:IsShown()
+end
+
 function addon:CreateNavigationFrame()
     if self.frame then return self.frame end
     local frame = CreateFrame("Frame", "BazGPSGPSArrow", UIParent)
@@ -88,7 +92,7 @@ function addon:CreateNavigationFrame()
         addon:SetSetting("position", { point = point, x = x, y = y })
     end
     local function UpdateMouse(f)
-        local visible = addon:GetSetting("showArrow") ~= false and f:IsShown()
+        local visible = ArrowVisible(f)
         local shift = visible and IsShiftKeyDown()
         if not shift then StopDragging(f) end
         f:EnableMouse(shift)
@@ -97,11 +101,22 @@ function addon:CreateNavigationFrame()
     frame.UpdateMouse = UpdateMouse
     frame:SetScript("OnDragStop", StopDragging)
     frame:RegisterEvent("MODIFIER_STATE_CHANGED")
-    frame:SetScript("OnEvent", UpdateMouse)
+    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:RegisterEvent("PLAYER_REGEN_ENABLED")
+    frame:SetScript("OnEvent", function(f, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            f.arrow:Show() -- the secure driver hides the ability
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            if not f.ability then addon:CreateAbilityButton(f) end
+            addon:RefreshAbility()
+        else
+            UpdateMouse(f)
+        end
+    end)
     frame:SetScript("OnShow", UpdateMouse)
     frame:SetScript("OnHide", function(f)
-        StopDragging(f)
-        f:EnableMouse(false)
+        UpdateMouse(f)
+        addon:RefreshAbility()
     end)
     frame.arrow = frame:CreateTexture(nil, "ARTWORK")
     frame.arrow:SetTexture(ATLAS)
@@ -132,7 +147,7 @@ function addon:ResizeArrow()
     f:SetSize(size, size * .78)
     f.arrow:SetSize(size, size)
     f.clearButton:SetSize(size * .65, size * .55)
-    f.ability.placed = nil   -- PlaceAbility resizes it
+    if f.ability then f.ability.placed = nil end -- PlaceAbility resizes it
     f.textAnchor:ClearAllPoints()
     f.textAnchor:SetPoint("BOTTOM", f, "CENTER", 0, -size * .27 - 10)
 end
@@ -213,8 +228,9 @@ function addon:UpdateArrow(elapsed)
         self:RefreshNavigation()
     end
     local target = self.displayTarget
-    self:SetAbility(target and target.ability)
-    if target and not (target.ability and self.frame.ability:IsShown()) then
+    if target and self.frame.ability and self.frame.ability:IsShown() then
+        self:PlaceAbility() -- follow a drag between navigation updates
+    elseif target then
         local angle = self:ReadableNumber(target.angle)
         local bearing = self:ReadableNumber(target.bearing)
         local facing = self:ReadableNumber(GetPlayerFacing())
@@ -273,7 +289,9 @@ end
 -- sits over the arrow and follows it; in combat (when nothing here can
 -- be used anyway) it steps aside and the arrow shows again.
 function addon:CreateAbilityButton(frame)
-    local button = CreateFrame("Button", "BazGPSAbilityButton", UIParent, "SecureActionButtonTemplate")
+    if InCombatLockdown() or not RegisterStateDriver then return end
+    local button = CreateFrame("Button", "BazGPSAbilityButton", UIParent,
+        "SecureActionButtonTemplate,SecureHandlerStateTemplate")
     frame.ability = button
     button:SetFrameStrata("MEDIUM")
     button:SetFrameLevel(frame:GetFrameLevel() + 10)
@@ -310,22 +328,14 @@ function addon:CreateAbilityButton(frame)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    button:RegisterEvent("PLAYER_REGEN_DISABLED")
-    button:RegisterEvent("PLAYER_REGEN_ENABLED")
+    -- Hide securely on combat entry. Do not auto-show on exit: the route
+    -- or visibility preference may have changed while the button was locked.
+    button:SetAttribute("_onstate-combat", [[if newstate == "hide" then self:Hide() end]])
+    RegisterStateDriver(button, "combat", "[combat] hide; idle")
     button:RegisterEvent("SPELL_UPDATE_COOLDOWN")
     button:RegisterEvent("BAG_UPDATE_COOLDOWN")
-    button:SetScript("OnEvent", function(b, event)
-        if event == "PLAYER_REGEN_DISABLED" then
-            b:Hide()                       -- still allowed as combat starts
-            frame.arrow:Show()
-        elseif event == "PLAYER_REGEN_ENABLED" then
-            addon:SetAbility(b.wanted)
-        elseif b.source then
-            addon:UpdateAbilityCooldown()
-        end
-    end)
-    frame:HookScript("OnHide", function()
-        if not InCombatLockdown() then button:Hide() end
+    button:SetScript("OnEvent", function(b)
+        if b:IsShown() and b.source then addon:UpdateAbilityCooldown() end
     end)
     button:Hide()
 end
@@ -363,21 +373,31 @@ function addon:PlaceAbility()
     if not button:IsShown() then button:Show() end
 end
 
-function addon:SetAbility(source)
+function addon:RefreshAbility()
     local frame = self.frame
     local button = frame and frame.ability
-    if not button then return end
-    button.wanted = source
-    if InCombatLockdown() then return end   -- PLAYER_REGEN_ENABLED applies it
+    if not button or InCombatLockdown() then return end
+    -- Recompute from current navigation on regen, never replay a stale step.
+    local source
+    if ArrowVisible(frame) and not self.previewing and self.displayTarget then
+        source = self.displayTarget.ability
+    end
     local key = AbilityKey(source)
     if key == button.key then
-        if source and frame:IsShown() then self:PlaceAbility() end
+        if source and not button:IsShown() then
+            frame.arrow:Hide()
+            self:PlaceAbility()
+            self:UpdateAbilityCooldown()
+        end
         return
     end
+    button:Hide()
+    button:SetAttribute("type", nil)
+    button:SetAttribute("item", nil)
+    button:SetAttribute("toy", nil)
+    button:SetAttribute("spell", nil)
     button.key, button.source, button.placed = key, source, nil
     if not source then
-        button:Hide()
-        button:SetAttribute("type", nil)
         frame.arrow:Show()
         return
     end
@@ -403,6 +423,6 @@ function addon:SetAbility(source)
     button.cooldown:SetDrawSwipe(not stone)
     button.stone = stone
     frame.arrow:Hide()
-    if frame:IsShown() then self:PlaceAbility() end
+    self:PlaceAbility()
     self:UpdateAbilityCooldown()
 end

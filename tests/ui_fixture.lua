@@ -103,9 +103,19 @@ for _, key in ipairs({'SetMinMaxValues','SetValueStep','SetObeyStepOnDrag','SetW
     'SetMultiLine','SetAutoFocus','SetFontObject','SetFocus','ClearFocus','SetMaxLetters','HighlightText',
     'SetAllPoints','SetTextColor','SetShadowColor','SetShadowOffset','SetJustifyV',
     'SetNormalFontObject','SetHighlightFontObject','SetDisabledFontObject','SetColorTexture',
-    'SetFrameLevel','EnableMouseWheel','RegisterForClicks','SetHighlightAtlas','SetPushedAtlas','SetAttribute','SetCooldown','Clear','SetDrawSwipe','SetClipsChildren','SetRotation',
+    'SetFrameLevel','EnableMouseWheel','RegisterForClicks','SetHighlightAtlas','SetPushedAtlas','SetCooldown','Clear','SetDrawSwipe','SetClipsChildren','SetRotation',
     'SetTextInsets','SetBackdrop','SetDrawLayer','SetAtlas','SetHorizTile','SetVertTile','SetSpacing','SetNonSpaceWrap','SetHitRectInsets','SetMask','SetBlendMode','AddMaskTexture'}) do
     Frame[key] = function() end
+end
+function Frame:SetAttribute(key, value)
+    self.attributes = self.attributes or {}
+    self.attributes[key] = value
+end
+function Frame:GetAttribute(key) return self.attributes and self.attributes[key] end
+function RegisterStateDriver(frame, state, condition)
+    assert(not InCombatLockdown(), "installed a secure driver in combat")
+    frame.stateDrivers = frame.stateDrivers or {}
+    frame.stateDrivers[state] = condition
 end
 function Frame:SetVertexColor(r, g, b) self.color = {r, g, b} end
 function Frame:SetDesaturated(on) self.desaturated = on end

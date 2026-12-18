@@ -37,10 +37,14 @@ end
 function host:ApplyArrowVisibility()
     if not addon.frame then return end
     local shown = addon:GetSetting("showArrow") ~= false
-    if addon.frame.arrowVisible == shown then return end
-    addon.frame.arrowVisible = shown
-    addon.frame:SetAlpha(shown and 1 or 0)
-    addon.frame:UpdateMouse()
+    if addon.frame.arrowVisible ~= shown then
+        addon.frame.arrowVisible = shown
+        addon.frame:SetAlpha(shown and 1 or 0)
+        addon.frame:UpdateMouse()
+    end
+    -- Also called after RefreshNavigation: a new step or preview can
+    -- change the action without changing the player's visibility setting.
+    addon:RefreshAbility()
 end
 
 local function CenterAt(frame, topOffset, save)
