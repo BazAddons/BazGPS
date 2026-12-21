@@ -64,11 +64,10 @@ entries[#entries + 1] = { key = "routeHelp", section = "routes", order = 16, typ
 
 function host:ShowRoute()
     if not routes.window then
-        local frame = CreateFrame("Frame", "BazGPSRouteWindow", UIParent, "BasicFrameTemplateWithInset")
-        frame:SetSize(620, 480)
-        frame:SetPoint("CENTER")
-        frame:SetFrameStrata("DIALOG")
-        frame.TitleText:SetText("BazGPS route")
+        local frame = self:CreateWindow({
+            name = "BazGPSRouteWindow", title = "BazGPS route",
+            width = 620, height = 480, strata = "DIALOG",
+        })
         local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 20, -40)
         scroll:SetPoint("BOTTOMRIGHT", -38, 58)
@@ -97,7 +96,6 @@ function host:ShowRoute()
             if elapsed >= 1 then elapsed = 0; Refresh() end
         end)
         routes.window = frame
-        UISpecialFrames[#UISpecialFrames + 1] = "BazGPSRouteWindow"
     end
     routes.window:Show()
     routes.window.text:SetText(routes:Description())

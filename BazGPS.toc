@@ -13,6 +13,7 @@
 Libs/BazSettings.lua
 Libs/BazLauncher.lua
 Libs/BazShared.lua
+Libs/BazSkin.lua
 Libs/BazHost.lua
 Runtime.lua
 Navigation/Core.lua

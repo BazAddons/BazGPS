@@ -9,6 +9,7 @@ function Frame:GetWidth() return self.width or (self.parent and self.parent:GetW
 function Frame:GetHeight() return self.height or 500 end
 function Frame:GetLeft() return 0 end
 function Frame:GetScale() return self.scale or 1 end
+function Frame:SetToplevel(value) self.toplevel=value end
 function Frame:SetMovable(value) self.movable = value end
 function Frame:StartMoving() self.moving = true end
 function Frame:StopMovingOrSizing() self.moving = false end
@@ -27,6 +28,7 @@ function Frame:GetCenter()
     if anchor == 'TOP' then cy = cy - self:GetHeight() / 2 end
     return cx, cy
 end
+NineSliceUtil = {ApplyLayoutByName=function(f,name) f.layoutName=name end}
 function Frame:GetFrameLevel() return 1 end
 function Frame:SetParent(parent)
     if self.parent then

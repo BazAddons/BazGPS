@@ -211,6 +211,7 @@ BazGPS:OpenOptionsPanel("BazGPS-Arrow")
 assert(FindControl(panel.content, "Show navigation arrow", "CheckButton"):GetChecked() == true)
 BazGPS:Command("compass")
 BazGPS:OpenCopyDialog({onAccept=function(text) assert(text=='/way 20 30'); pasteAccepted=true end})
+assert(BazGPS.pasteWindow.bazClose and BazGPS.pasteWindow.NineSlice.layoutName=='ButtonFrameTemplateNoPortrait')
 BazGPS.pasteWindow.edit:SetText('/way 20 30')
 for _, frame in ipairs(SettingsTestFrames) do
     if frame.template == 'UIPanelButtonTemplate' and frame.text == 'Add waypoints' then frame:Click() end
@@ -219,7 +220,7 @@ assert(pasteAccepted and not BazGPS.pasteWindow:IsShown())
 local priorSettings = Settings
 Settings = nil
 BazGPS:ShowOptions()
-assert(BazGPS.settingsWindow:IsShown())
+assert(BazGPS.settingsWindow:IsShown() and BazGPS.settingsWindow.bazClose)
 BazGPS.settingsWindow.manual:Click()
 assert(BazGPS.settingsWindow.moduleKey == "UserManual")
 BazGPS.settingsWindow.manual:Click()

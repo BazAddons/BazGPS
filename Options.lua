@@ -79,11 +79,10 @@ end
 
 function host:OpenCopyDialog(options)
     if not self.pasteWindow then
-        local frame = CreateFrame("Frame", "BazGPSWaypointPaste", UIParent, "BasicFrameTemplateWithInset")
-        frame:SetSize(530, 340)
-        frame:SetPoint("CENTER")
-        frame:SetFrameStrata("DIALOG")
-        frame.TitleText:SetText("BazGPS waypoints")
+        local frame = self:CreateWindow({
+            name = "BazGPSWaypointPaste", title = "BazGPS waypoints",
+            width = 530, height = 340, strata = "DIALOG",
+        })
         local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
         scroll:SetPoint("TOPLEFT", 20, -40)
         scroll:SetPoint("BOTTOMRIGHT", -40, 52)
@@ -105,7 +104,6 @@ function host:OpenCopyDialog(options)
         end)
         frame.edit = edit
         self.pasteWindow = frame
-        UISpecialFrames[#UISpecialFrames + 1] = "BazGPSWaypointPaste"
     end
     self.pasteWindow.onAccept = options.onAccept
     self.pasteWindow.edit:SetText("")
@@ -115,11 +113,10 @@ end
 
 function host:ShowPinEditor(point)
     if not self.pinEditor then
-        local frame = CreateFrame("Frame", "BazGPSPinEditor", UIParent, "BasicFrameTemplateWithInset")
-        frame:SetSize(360, 235)
-        frame:SetPoint("CENTER")
-        frame:SetFrameStrata("FULLSCREEN_DIALOG")
-        frame.TitleText:SetText("BazGPS pin")
+        local frame = self:CreateWindow({
+            name = "BazGPSPinEditor", title = "BazGPS pin",
+            width = 360, height = 235, strata = "FULLSCREEN_DIALOG",
+        })
         frame.location = Label(frame, "", -38, "GameFontHighlightSmall")
         local edit = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
         edit:SetPoint("TOPLEFT", 28, -59)
@@ -186,7 +183,6 @@ function host:ShowPinEditor(point)
         Button("cancel", "Cancel", 238, 14, function() frame:Hide() end)
         frame:SetScript("OnHide", function(self) self.point = nil end)
         self.pinEditor = frame
-        UISpecialFrames[#UISpecialFrames + 1] = "BazGPSPinEditor"
     end
     local frame = self.pinEditor
     frame.point = point
