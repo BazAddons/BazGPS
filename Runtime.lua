@@ -17,11 +17,6 @@ BazGPS = private.BazHost:Create({
         BazGPS:UpgradeCompassTracking(db)
         if type(db.position) ~= "table" then db.position = nil end
     end,
-    afterInitialize = function()
-        if C_AddOns and C_AddOns.IsAddOnLoaded("BazUI") then
-            BazGPS:Print("Another addon is also running a navigation arrow. Turn off its arrow and reload to avoid two arrows and competing /way commands.")
-        end
-    end,
 })
 local host = BazGPS
 
@@ -92,10 +87,30 @@ local aliases = {
     BAZGPS_BACK = { "/wayb", "/wayback" },
     BAZGPS_PASTE = { "/ttpaste", "/tomtompaste", "/ttp" },
 }
+local reportedWay
+local function ReportWayOwner(key)
+    if reportedWay then return end
+    reportedWay = true
+    local owner
+    if issecurevariable then
+        local _, source = issecurevariable(_G, key)
+        owner = source
+    end
+    if type(owner) == "string" and owner ~= "" and owner ~= "UNKNOWN" and owner ~= "BazGPS" then
+        host:Print(owner .. " already registered /way. BazGPS left it unchanged.")
+    else
+        local group = key:match("^SLASH_(.-)%d+$") or key
+        host:Print("/way is already registered by command group " .. group .. ". BazGPS left it unchanged.")
+    end
+end
+
 local function AliasInUse(alias, ownGroup)
     for key, value in pairs(_G) do
         if type(key) == "string" and key:match("^SLASH_") and value == alias
-            and not key:match("^SLASH_" .. ownGroup .. "%d+$") then return true end
+            and not key:match("^SLASH_" .. ownGroup .. "%d+$") then
+            if alias == "/way" then ReportWayOwner(key) end
+            return true
+        end
     end
     return false
 end
@@ -104,6 +119,7 @@ function host:RegisterWaypointCommands()
     -- TomTom owns its conventional aliases whenever it is installed. Never
     -- replace another addon's handler or repeatedly rewrite cached dispatch.
     if _G.TomTom then
+        AliasInUse("/way", "BAZGPS_WAY")
         for group in pairs(aliases) do
             if owned[group] then
                 for index = 1, #aliases[group] do _G["SLASH_" .. group .. index] = nil end

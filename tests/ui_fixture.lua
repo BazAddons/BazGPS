@@ -165,7 +165,14 @@ function CreateFrame(kind, name, parent, template)
         frame.SelectedTexture = frame:CreateTexture()
         function frame:SetCustomOnMouseUpHandler(fn) self.mouseUp=fn end
     end
-    if template == 'MinimalSliderWithSteppersTemplate' then
+    if template == 'MinimalScrollBar' then
+        frame.Back = CreateFrame('Button', nil, frame)
+        frame.Forward = CreateFrame('Button', nil, frame)
+        frame.Track = CreateFrame('Frame', nil, frame)
+        function frame:GetBackStepper() return self.Back end
+        function frame:GetForwardStepper() return self.Forward end
+        function frame:GetTrack() return self.Track end
+    elseif template == 'MinimalSliderWithSteppersTemplate' then
         frame.Slider = CreateFrame('Slider', nil, frame)
         frame.Back = CreateFrame('Button', nil, frame)
         frame.Forward = CreateFrame('Button', nil, frame)

@@ -99,7 +99,24 @@ for client in ("1.60.1",):
 rt = LuaRuntime(unpack_returned_tuples=True)
 fixture = test[:test.index("check(TomTom==nil")]
 fixture = fixture.replace("BazGPS:Initialize()", "SLASH_OTHERWAY1='/way'; SlashCmdList.OTHERWAY=function() end; BazGPS:Initialize()")
-rt.execute(fixture)
+for source, expected in [("nil", "command group OTHERWAY"), ("'OtherMaps'", "OtherMaps")]:
+    rt = LuaRuntime(unpack_returned_tuples=True)
+    rt.execute(fixture.replace("BazGPS:Initialize()", f"""
+        function issecurevariable(tbl,key)
+            if tbl == _G and key == 'SLASH_OTHERWAY1' then return false, {source} end
+            return true
+        end
+        local notices = 0
+        function BazGPS:Print(message)
+            if message:find('/way', 1, true) then
+                assert(message:find('{expected}', 1, true), message)
+                notices = notices + 1
+            end
+        end
+        BazGPS:Initialize()
+        BazGPS:RegisterWaypointCommands()
+        assert(notices == 1)
+    """))
 rt.execute("assert(SLASH_OTHERWAY1=='/way'); assert(SLASH_BAZGPS_WAY1=='/tway')")
 print("PASS: Lua syntax, TOC files and pre-existing alias ownership")
 

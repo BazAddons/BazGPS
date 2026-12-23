@@ -1,11 +1,5 @@
-# 021
+# BazGPS v022
 
-- Drag supported WoW windows by the title bar and click a window to bring it forward. BazLib also gives the Game Menu a matching title bar.
-
-# 020
-
-- Use shared BazLib windows for waypoint paste, pin editing and route dialogs.
-
-# 019
-
-- New minimap buttons start in separate positions across Baz Addons. Your saved position and launcher choice take priority.
+- When you track a quest before its map is ready, the navigation arrow now appears automatically once the destination loads. You can leave the quest tracked.
+- You can drag the game’s Settings window by its title bar and click it to bring it to the front.
+- Fixed an error that could appear when opening the Character window or hovering over health and power bars.

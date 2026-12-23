@@ -160,7 +160,13 @@ end
 function addon:FollowSuperTrackedQuest(questID)
     questID = questID and questID > 0 and questID or nil
     -- SUPER_TRACKING_CHANGED also fires for non-quest targets and for our own writes.
-    if questID == self.questID then return end
+    if questID == self.questID then
+        if questID and self.questTarget and not self.questTarget.map then
+            self:UpdateQuestTarget()
+            self:RefreshNavigation()
+        end
+        return
+    end
     local replacing = self.questExplicit or self:WaypointStore().active or self.navigationMuted
     self:TrackQuest(questID, not not replacing)
 end
@@ -180,12 +186,22 @@ function addon:QuestZone(questID)
     end
 end
 
+-- Auto-tracking can precede both the quest POI and the next waypoint.
+-- Retry on the existing arrow update loop, without changing native tracking.
+local retryDelays = { .25, .5, 1, 2, 4, 8 }
 function addon:UpdateQuestTarget()
     if not self.questID then return end
     local map, x, y = self:ResolveQuestWaypoint(self.questID)
     local zone, zoneMap = self:QuestZone(self.questID)
-    self.questTarget = { map = map, x = x, y = y, zone = zone, zoneMap = zoneMap,
+    local old = self.questTarget
+    local target = { map = map, x = x, y = y, zone = zone, zoneMap = zoneMap,
         title = C_QuestLog.GetTitleForQuestID(self.questID) or "Quest" }
+    if not map then
+        target.attempt = old and old.attempt or 1
+        local delay = retryDelays[target.attempt]
+        if delay then target.retryAt = old and old.retryAt or GetTime() + delay end
+    end
+    self.questTarget = target
 end
 
 -- What to say when there's no direction to point: where it is, as near
@@ -222,6 +238,11 @@ function addon:RefreshNavigation()
         self:RefreshArrowText()
         return
     end
+    local quest = self.questTarget
+    if quest and quest.retryAt and GetTime() >= quest.retryAt then
+        quest.attempt, quest.retryAt = quest.attempt + 1, nil
+        self:UpdateQuestTarget()
+    end
     local point = self:GetActiveWaypoint() or (self.questExplicit and self.questTarget)
     local target
     if not self.navigationMuted then
@@ -251,7 +272,8 @@ function addon:InitializeNavigation()
     self:RegisterWaypointCommands()
     local events = CreateFrame("Frame")
     self.navigationEvents = events
-    for _, event in ipairs({ "SUPER_TRACKING_CHANGED", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED" }) do
+    for _, event in ipairs({ "SUPER_TRACKING_CHANGED", "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED",
+        "QUEST_POI_UPDATE", "QUEST_ACCEPTED", "QUEST_DATA_LOAD_RESULT" }) do
         events:RegisterEvent(event)
     end
     events:SetScript("OnEvent", function(_, event, id)
@@ -261,7 +283,9 @@ function addon:InitializeNavigation()
             end
         elseif (event == "QUEST_TURNED_IN" or event == "QUEST_REMOVED") and id == self.questID then
             self:TrackQuest(nil)
-        else self:UpdateQuestTarget() end
+        elseif event == "QUEST_LOG_UPDATE" or (self.questID and (event == "QUEST_POI_UPDATE" or id == self.questID)) then
+            self:UpdateQuestTarget()
+        end
     end)
     if self:GetActiveWaypoint() then
         SetNativeQuest(0)

@@ -146,6 +146,44 @@ aps:TrackQuest(10)
 check(aps.displayTarget.status=='Somewhere in Elwynn Forest, no exact spot','quest in your zone with no spot')
 aps:UpdateArrow(.1)
 check(aps.frame.arrow._gpsLost,'no direction shows the magnifying glass')
+do
+    local original,clock=C_QuestLog.GetNextWaypoint,now
+    local ready,calls=false,0
+    C_QuestLog.GetNextWaypoint=function(id)
+        if id~=10 then return original(id) end
+        calls=calls+1
+        if ready then return 37,.42,.65 end
+    end
+    local fire=aps.navigationEvents.scripts.OnEvent
+    aps:TrackQuest(7)
+    fire(nil,'QUEST_TURNED_IN',7)
+    tracked=10
+    fire(nil,'SUPER_TRACKING_CHANGED')
+    check(not aps.questExplicit and not aps.questTarget.map,'automatic follow-up starts with zone only')
+    ready=true
+    now=now+.3
+    aps:UpdateArrow(.1)
+    check(aps.displayTarget.distance and not aps.displayTarget.status and tracked==10,'late coordinates restore arrow without retracking')
+    local resolved=calls
+    now=now+2
+    aps:UpdateArrow(.1)
+    check(calls==resolved,'no polling after resolution')
+    ready=false
+    fire(nil,'QUEST_LOG_UPDATE')
+    ready=true
+    fire(nil,'QUEST_POI_UPDATE')
+    aps:UpdateArrow(.1)
+    check(aps.displayTarget.distance and tracked==10,'POI refresh restores direction')
+    ready=false
+    fire(nil,'QUEST_LOG_UPDATE')
+    local before=calls
+    for i=1,12 do now=now+10; aps:UpdateArrow(.1) end
+    check(calls==before+6 and aps.displayTarget.status,'genuinely zonal quests stop retrying')
+    ready=true
+    fire(nil,'SUPER_TRACKING_CHANGED')
+    check(aps.displayTarget.distance and not aps.questExplicit,'same quest notification refreshes the point')
+    C_QuestLog.GetNextWaypoint,now=original,clock
+end
 GetQuestUiMapID=nil
 aps:WayCommand('reset all')
 aps:PasteWaypoints('/way 30 40 First\n/tway #52 60 70 Second\n/aps way 10 20 Third\n/run error()')
