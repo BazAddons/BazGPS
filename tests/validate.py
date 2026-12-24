@@ -460,8 +460,15 @@ rt.execute('''
     assert(module.frame.alpha==0 and not module.frame.mouse and not module.frame.clearButton:IsShown() and compass:IsShown())
     shift=true; module.frame.scripts.OnEvent(module.frame)
     assert(not module.frame.mouse)
+    compass.scripts.OnEvent(compass, "MODIFIER_STATE_CHANGED")
+    assert(compass.mouse and compass.movable)
     compass.scripts.OnDragStart(compass)
-    assert(not compass.dragging and not compass.mouse) -- Shift cannot bypass a lock.
+    assert(compass.dragging and BazGPSDB.compassLocked)
+    shift=false
+    compass.scripts.OnEvent(compass, "MODIFIER_STATE_CHANGED")
+    assert(compass.dragging)
+    compass.scripts.OnDragStop(compass)
+    assert(not compass.dragging and not compass.mouse and BazGPSDB.compassLocked)
     BazGPSDB.compassLocked=false; BazGPS:ApplyCompassSettings()
     shift=false
     assert(compass.mouse and compass.movable)

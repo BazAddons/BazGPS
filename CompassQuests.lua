@@ -43,7 +43,7 @@ function host:EnableCompassTooltip(marker)
     end)
     marker:SetScript("OnDragStart", function(self)
         local frame = host.compassFrame
-        if frame and addon:GetSetting("compassLocked") ~= true then
+        if frame and host.CanMoveWindow(addon:GetSetting("compassLocked")) then
             host:HideCompassPreview()
             self.dragged = true
             frame:GetScript("OnDragStart")(frame)
