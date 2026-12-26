@@ -189,7 +189,7 @@ local guide = {
         {
             title = "When you die",
             blocks = {
-                { type = "paragraph", text = "The moment you die, the arrow and the compass point at your corpse. A gravestone marks it on the compass." },
+                { type = "paragraph", text = "When you die, a gravestone marks your corpse on the compass. After you release, BazGPS plans a walking route from the graveyard to your body. The arrow points directly to your corpse if routing is off or unavailable." },
                 { type = "list", items = {
                     "Graveyards and spirit healers near you show on the compass too, with {setting:compassGraveyards} on.",
                     "Pick any other destination, such as a pin, a quest or a compass marker, and guidance goes there instead.",
@@ -319,7 +319,7 @@ if forever then
                 { "Blue", "A boat, zeppelin or tram." },
                 { "Violet markers", "Where to use a portal or spell, and where you arrive." },
             } },
-            { type = "paragraph", text = "The leg you're on moves, and finished sections fade. Hover a stop for its directions. Nearby trails show on the minimap too, following its zoom and rotation. Flight and boat lines show the connection, not the exact path." },
+            { type = "paragraph", text = "The leg you're on moves, and finished sections fade. Hover a stop for directions. Nearby trails follow minimap zoom and rotation. Gold lines follow sampled flight paths where available. Missing flight sections and boat connections use straight lines." },
             { type = "h3", text = "Route settings" },
             { type = "table", columns = { "Setting", "What it does" }, rows = {
                 { "{setting:routesEnabled}", "Turns route planning on. Off gives you a direct arrow." },

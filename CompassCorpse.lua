@@ -60,6 +60,7 @@ function host:GetCompassCorpse(elapsed)
             bearing, distance = addon:ReadableNumber(bearing), addon:ReadableNumber(distance)
             if located and bearing and distance then
                 self.compassCorpse = { title = CORPSE or "Corpse", corpse = true,
+                    map = point.map, x = point.x, y = point.y,
                     bearing = bearing, distance = distance }
             end
         end

@@ -619,6 +619,11 @@ print("PASS: minimap opt-in, restore, native re-show, combat deferral and late l
 
 rt = LuaRuntime(unpack_returned_tuples=True)
 rt.execute(fixture)
+rt.execute((ROOT / "tests/test_zone_text.lua").read_text(encoding="utf-8"))
+print("PASS: zone and subzone overlap, captions, scale, dragging, fade recovery, visibility and secure actions")
+
+rt = LuaRuntime(unpack_returned_tuples=True)
+rt.execute(fixture)
 rt.execute((ROOT / "tests/test_compass.lua").read_text(encoding="utf-8"))
 print("PASS: centered scaling/vertical drag, all-log quest tooltips/clustering, corpse priority/restoration")
 

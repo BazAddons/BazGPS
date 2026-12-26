@@ -5,7 +5,7 @@ local engine, gps = routes.engine, host:GetModule("GPS")
 
 local defaults = { routesEnabled = true, routesFlights = true, routesTransport = true,
     routesPortals = true, routesSpells = true, routesHearth = true,
-    routesLoadingTime = 10, routesRoads = 3, routeData = {} }
+    routesLoadingTime = 10, routesHearthSaving = 90, routesRoads = 3, routeData = {} }
 for key, value in pairs(defaults) do gps.config.defaults[key] = value end
 
 engine.Options = {}
@@ -47,7 +47,7 @@ local function Copy(t)
 end
 local function Key(point)
     if not point or not point.map or type(point.x) ~= "number" or type(point.y) ~= "number" then return nil end
-    return string.format("%s:%.5f:%.5f:%s", point.map, point.x, point.y, point.title or "")
+    return string.format("%s%s:%.5f:%.5f:%s", point.corpse and "corpse:" or "", point.map, point.x, point.y, point.title or "")
 end
 
 function routes:Stop()
@@ -63,6 +63,46 @@ function routes:Fail(message, detail)
     engine.Navigation:Stop()
 end
 
+-- Use the same local-travel rule for planning and periodic capability checks.
+-- Walking toward an inn can retire a pending hearth without using the item.
+local function RouteContext(start)
+    local ctx = engine:GetPlayerContext()
+    if start and ctx.hearthNode then
+        local inn = ctx.hearthPlace or engine.World:GetNode(ctx.hearthNode)
+        if inn then
+            local sameCity = start.mapID == inn.mapID and engine.CityPaths and engine.CityPaths[start.mapID]
+            local yards = not sameCity and engine.TravelGraph.DistanceProvider(start, inn)
+            if sameCity or (yards and yards <= 500) then
+                ctx.hearthNode, ctx.hearthPlace = nil, nil
+            end
+        end
+    end
+    return ctx
+end
+
+-- Only run the second search when the winning route spends the cooldown.
+-- Compare the retimed routes, keeping the actual ETA and the same fare limit.
+local function ChoosePlan(session, entry)
+    if not session then return end
+    local plan = engine.Journey:PlanEntry(session, entry)
+    local first = plan and plan.steps[1]
+    if not first or first.method ~= "hearthstone" then return plan end
+    local saving = gps:GetSetting("routesHearthSaving")
+    if saving <= 0 then return plan end
+    local alternate = Copy(entry)
+    alternate.banned = {}
+    for _, edge in ipairs(session.graph.anywhere) do
+        if edge.method == "hearthstone" then
+            alternate.banned[engine.Pathfinder.AbilityKey(edge.source)] = true
+        end
+    end
+    coroutine.yield()
+    local other = engine.Journey:PlanEntry(session, alternate)
+    if other and not other.unaffordable and other.cost - plan.cost < saving then return other end
+    return plan
+end
+
+local BeyondGate
 function routes:Request(point)
     self.key, self.point = Key(point), Copy(point)
     self.plan, self.model, self.reason, self.dirty = nil, nil, "Planning route...", nil
@@ -79,11 +119,16 @@ function routes:Request(point)
         end
         dest.name = point.title or "Destination"
         local entry = { nodeID = dest.id, dest = dest, name = dest.name }
-        local ctx = engine:GetPlayerContext()
+        local ctx = RouteContext(start)
         self.capabilities = self:CapabilityKey(ctx)
-        local session = engine.Journey:Build(ctx, start, { dest })
-        coroutine.yield()
-        local plan = session and engine.Journey:PlanEntry(session, entry)
+        local function PlanFrom(origin)
+            local session = engine.Journey:Build(ctx, origin, { dest })
+            coroutine.yield()
+            return ChoosePlan(session, entry)
+        end
+        local plan = PlanFrom(start)
+        local outside = plan and BeyondGate(plan.steps[1], plan.steps[2], start)
+        if outside then plan = PlanFrom(outside) or plan end
         if not plan or #plan.steps == 0 then
             self:Fail("Direct guidance: no route found. Visit a flight master to learn your flights.")
         elseif plan.unaffordable then
@@ -99,6 +144,7 @@ function routes:Request(point)
                 end
             end
             self.entry, self.plan, self.reason = entry, plan, nil
+            if plan.steps[1].method == "hearthstone" then plan.hearthOrigin = start end
             engine.Navigation:Start(entry, plan)
             self.model = engine.Navigation:Update(engine.Navigation:Sample())
         end
@@ -123,6 +169,62 @@ function routes:Invalidate()
     self.dirty = true
 end
 
+-- A shortcut can reduce the distance to the destination while leaving the
+-- trail behind. Compare against the same expanded road the maps draw.
+local function TrailPosition(step, sample)
+    if not sample.mapID or not step.path or #step.path < 2 then return false end
+    local world = engine.TravelGraph.WorldPosition
+    local x, y, continent = world(sample)
+    if not x or not y or not continent then return false end
+    local path = engine.MapRoute:DrawnPath(step)
+    if step.trailSource ~= path then
+        local points = {}
+        for i, p in ipairs(path) do
+            local px, py, id
+            if p.world then
+                px, py, id = p.world.x, p.world.y, p.world.continent
+            else
+                px, py, id = world(p)
+            end
+            if not px or not py or id ~= continent then return false end
+            local prev = points[i-1]
+            local along = prev and prev.along + math.sqrt((px-prev.x)^2 + (py-prev.y)^2) or 0
+            points[i] = { x = px, y = py, along = along }
+        end
+        step.trailSource, step.trailPoints, step.trailContinent = path, points, continent
+    end
+    -- No previous progress here: Walked otherwise retains the last segment
+    -- even when the player is outside the renderer's 60-yard corridor.
+    if step.trailContinent ~= continent or #step.trailPoints < 2 then return end
+    local i, t = engine.MapRoute.Walked(step.trailPoints, x, y)
+    if not i then return true end
+    local a, b = step.trailPoints[i], step.trailPoints[i+1]
+    local dx, dy = x-a.x-t*(b.x-a.x), y-a.y-t*(b.y-a.y)
+    return false, a.along+t*(b.along-a.along), dx*dx+dy*dy
+end
+
+-- City map bounds can extend down the road outside the walls. Only move
+-- the start across a paired gate when already on its outgoing walk.
+BeyondGate = function(walk, onward, sample)
+    if not sample.mapID or not walk or not walk.nodeID or not onward
+        or walk.method ~= "walk" or onward.method ~= "walk" then return end
+    local inner = engine.World:GetNode(walk.nodeID)
+    if not inner or inner.kind ~= "entrance" or not inner.city then return end
+    local outer = engine.World:GetNode(onward.fromID)
+    if not outer or outer.kind ~= "entrance" or outer.city ~= inner.city
+        or outer.mapID == inner.mapID or engine.Cities[inner.city].mapID ~= inner.mapID then return end
+    local _, along, offset2 = TrailPosition(onward, sample)
+    if not along or along < 30 or along > 300 or offset2 > 20*20 then return end
+    local continent, pos = C_Map.GetWorldPosFromMapPos(sample.mapID, CreateVector2D(sample.x, sample.y))
+    if not continent or not pos then return end
+    local id, projected = C_Map.GetMapPosFromWorldPos(continent, pos, outer.mapID)
+    if id ~= outer.mapID or not projected then return end
+    local x, y = projected:GetXY()
+    if x < 0 or x > 1 or y < 0 or y > 1 then return end
+    return { id = string.format("YOU_%d_%d_%d", id, math.floor(x*2000+.5), math.floor(y*2000+.5)),
+        mapID = id, x = x, y = y }
+end
+
 function routes:Update()
     if not self.point or not gps:GetSetting("routesEnabled") then return end
     local now = GetTime()
@@ -139,20 +241,37 @@ function routes:Update()
         return
     end
     if engine.Navigation:IsActive() then
-        self.model = engine.Navigation:Update(engine.Navigation:Sample())
+        local sample = engine.Navigation:Sample()
+        self.model = engine.Navigation:Update(sample)
         local model = self.model
         if model and model.replan then self:Invalidate(); return end
         if model and model.kind == "walk" and model.distance then
             if self.stepIndex ~= model.index then self.bestDistance, self.stepIndex = model.distance, model.index end
             self.bestDistance = math.min(self.bestDistance or model.distance, model.distance)
             if model.distance > self.bestDistance + 150 and now - self.lastPlanAt >= 20 then self:Invalidate() end
+            local step = model.step
+            if not inTransit and not sample.onTaxi and step.method == "walk" and
+                (BeyondGate(step, self.plan.steps[model.index+1], sample) or TrailPosition(step, sample)) then
+                step.offTrailSince = step.offTrailSince or now
+                if now - step.offTrailSince >= 1 and now - self.lastPlanAt >= 5 then self:Invalidate() end
+            else
+                step.offTrailSince = nil
+            end
         end
     elseif self.retryAt and now >= self.retryAt then
         self:Invalidate()
     end
     if not inTransit and now >= (self.checkAt or 0) then
         self.checkAt = now + 5
-        local capabilities = self:CapabilityKey(engine:GetPlayerContext())
+        local start = engine:GetPlayerStart()
+        local capabilities = self:CapabilityKey(RouteContext(start))
+        -- Walking instead of hearthing can erase the time advantage while
+        -- the item is still ready and the inn is still over 500 yards away.
+        local origin = self.plan and self.plan.hearthOrigin
+        if origin and start and self.model and self.model.index == 1 and not self.model.finished then
+            local moved = engine.TravelGraph.DistanceProvider(origin, start)
+            if moved and moved >= 100 then self:Invalidate() end
+        end
         if self.capabilities and capabilities ~= self.capabilities then self:Invalidate() end
         self.capabilities = capabilities
     end
@@ -267,7 +386,9 @@ function host:InitializeRoutes()
     local elapsed = 0
     frame:SetScript("OnUpdate", function(_, delta)
         elapsed = elapsed + delta
-        if elapsed < .25 then return end
+        -- Resume one planning slice per rendered frame. The quarter-second
+        -- interval is for live navigation samples, not coroutine scheduling.
+        if not routes.worker and elapsed < .25 then return end
         elapsed = 0
         local ok, error = pcall(routes.Update, routes)
         if not ok then routes:Fail("Direct guidance: route tracking unavailable. Use /gps route for details.", tostring(error)) end

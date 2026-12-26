@@ -61,8 +61,9 @@ combat=false; M:Tick(.1)
 assert(M.frame:IsShown() and M.used==1 and M.badgesUsed>0)
 local line=M.lines[1][2]
 Near(line.start[3],8); Near(line.finish[3],80); Near(line.finish[4],0)
-Near(line.thickness,5)
-assert(line.texture:find('LineDot',1,true) and not M.frame.mouse)
+Near(line.thickness,7)
+assert(line.texture:find('LineTrail',1,true) and not M.frame.mouse)
+assert(line.color[4]==1, "active walking trail should be opaque")
 assert(plan.steps[1].path[2].x==.58,'cache conversion cannot mutate the route')
 local originalPieces,originalExpands=M.pieces,expands
 local uv=line.uv[1]; M:Tick(.1)
@@ -71,8 +72,14 @@ radius=200; M:Tick(.1); Near(line.finish[3],40)
 rotation='1'; facing=math.pi/2; M:Tick(.1)
 Near(line.finish[3],0); Near(line.finish[4],-40)
 rotation='0'; radius=100
+py=.53; M:Tick(.1); Bounds()
+Near(line.start[4],8); Near(line.finish[4],30)
+assert(M.used==2 and M.pieces==originalPieces)
+py=.5
 px=.54; M:Tick(.1); Near(line.finish[3],40); Near(line.start[3],8)
-px=.5; M:Tick(.1); assert(line.start[3]>8,'walking progress cannot jump backward')
+px=.5; M:Tick(.1); Bounds()
+Near(line.start[3],8); Near(line.finish[3],40)
+assert(M.lines[2][2].start[3]>8,'walking progress cannot jump backward')
 -- Completed sections never obscure the native player arrow, including long chords.
 plan=Plan({Walk({P(.2,.5),P(.8,.5)}),{method='taxi',path={P(.8,.5),P(.9,.7)},seconds=45}})
 routes.model.index=2; M:Tick(.1); Bounds()
@@ -82,6 +89,8 @@ for _,mapShape in ipairs({'ROUND','SQUARE','CORNER-TOPLEFT','SIDE-RIGHT','TRICOR
     shape=mapShape
     Plan({{method='taxi',path={P(.1,.1),P(.9,.9),P(.9,.1),P(.1,.9)},seconds=20}})
     M:Tick(.1); assert(M.used>0); Bounds()
+    assert(line.texture:find("LineTrail",1,true) and line.color[4]==1)
+    Near(line.thickness,7); Near(line.color[2],routes.MapOverlay.look.flight.color[2])
 end
 shape='ROUND'
 Plan({Walk({P(.5,.5),P(.58,.5)})}); M:Tick(.1)
@@ -120,7 +129,7 @@ combat=true; M:Tick(.1); assert(#M.lines==count)
 combat=false; M:Tick(.1); assert(M.used==256 and #M.lines==256); Bounds()
 Plan({Walk({P(.5,.5),P(.58,.5)})}); M:Tick(.1)
 assert(M.used==1 and not M.lines[2][1]:IsShown(),'unused lines hidden after route shrinks')
-Minimap:SetScale(2); M:Tick(.1); Near(M.lines[1][2].thickness*2,5); Minimap:SetScale(1)
+Minimap:SetScale(2); M:Tick(.1); Near(M.lines[1][2].thickness*2,7); Minimap:SetScale(1)
 routes.model.finished=true; M:Tick(.1); assert(not M.frame:IsShown())
 routes.model.finished=nil; M:Tick(.1); assert(M.frame:IsShown())
 routes:Stop(); assert(not M.frame:IsShown())

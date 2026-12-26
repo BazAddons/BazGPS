@@ -146,7 +146,7 @@ function M:Tick(elapsed)
     local quarters=geometry.MINIMAP_SHAPES[shape] or geometry.MINIMAP_SHAPES.ROUND
     local current=model and model.index or 1
     local animate=gps:GetSetting("routesMapAnimate")~=false
-    if animate then self.phase=(self.phase+elapsed*.65)%1 end
+    if animate then self.phase=(self.phase+elapsed*.38)%1 end
     self.used,self.badgesUsed=0,0
     -- Spend the bounded pool on the current leg before future/past connections.
     local order={}
@@ -157,24 +157,27 @@ function M:Tick(elapsed)
         local piece=self.pieces[key]
         local look=routes.MapOverlay.look[piece.style] or routes.MapOverlay.look.foot
         local active,done=piece.step==current,piece.step<current
-        local first,cut=1,nil
+        local first,cut,player=1,nil,nil
         if active and piece.style=="foot" then
-            local seg,t=geometry.Walked(piece.points,px,py,self.walked[key])
+            local seg,t,_,_,gap=routes.WalkJoin(piece.points,px,py,self.walked[key])
             if seg then
                 self.walked[key]={seg=seg,t=t}; first=seg
                 local a,b=piece.points[seg],piece.points[seg+1]
                 cut={x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t,along=a.along+(b.along-a.along)*t}
+                if gap then player={x=px,y=py,along=cut.along-gap} end
             end
         end
-        for i=first,#piece.points-1 do
+        -- Include the join in the usual rotation, rim and player-arrow clipping.
+        for i=player and first-1 or first,#piece.points-1 do
             if self.used>=MAX_LINES then break end
             local a,b=(i==first and cut) or piece.points[i],piece.points[i+1]
+            if i<first then a,b=player,cut end
             local ax,ay=Pixel(a.x,a.y); local bx,by=Pixel(b.x,b.y)
             for _,part in ipairs(geometry.ClipShape(ax,ay,bx,by,rim,quarters)) do
                 local function Draw(x1,y1,x2,y2)
                     local from=a.along/ypp+math.sqrt((x1-ax)^2+(y1-ay)^2)
                     local to=a.along/ypp+math.sqrt((x2-ax)^2+(y2-ay)^2)
-                    self:Line(look,x1,y1,x2,y2,from,to,5*unit,done and .22 or active and .95 or .6,active and animate and piece.style~="boat")
+                    self:Line(look,x1,y1,x2,y2,from,to,7*unit,done and .22 or active and 1 or .6,active and animate)
                 end
                 -- Keep the native player arrow readable in the center.
                 local x1,y1,x2,y2=geometry.ClipCircle(part[1],part[2],part[3],part[4],8*unit)

@@ -29,7 +29,10 @@ Setting("routesPortals", "Use world portals", 4, "toggle")
 Setting("routesSpells", "Use learned teleport spells", 5, "toggle", {
     desc = "Only suggests spells you know and can currently use, including required reagents. You cast them yourself." })
 Setting("routesHearth", "Use hearthstone and Astral Recall", 6, "toggle", {
-    desc = "Uses your bound inn and available cooldowns. Bind at an inn to record its exact location." })
+    desc = "Skips the hearth when you're in your bound city or within 500 yards of your inn. Bind at an inn to record its exact location." })
+Setting("routesHearthSaving", "Minimum hearth time saved (seconds)", 6.5, "slider", {
+    min = 0, max = 300, step = 15,
+    desc = "Save your cooldown unless hearthing beats the best available alternative by this much. Set to zero to ignore time savings." })
 Setting("routesRoads", "Walking preference", 7, "select", {
     values = { [1] = "Mostly across country", [2] = "Prefer short paths", [3] = "Balanced", [4] = "Prefer roads", [5] = "Stay near roads" },
     desc = "Adjusts the walking directions. The transport comparison uses the database's balanced walking estimates." })

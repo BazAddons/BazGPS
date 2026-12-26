@@ -232,8 +232,19 @@ function addon:RefreshNavigation()
     local host = BazGPS
     local corpse = host.GuidingToCorpse and host:GuidingToCorpse() and host:GetCompassCorpse(.05)
     if corpse then
-        if host.Routes then host.Routes:Stop() end
-        self.displayTarget = { title = corpse.title, bearing = corpse.bearing, distance = corpse.distance, corpse = true }
+        -- Release moves the player to the graveyard. Route from there using
+        -- the planner's ghost rules, without replacing the saved destination.
+        local target = { title = corpse.title, bearing = corpse.bearing, distance = corpse.distance }
+        if host.Routes then
+            local ghost = UnitIsGhost and UnitIsGhost("player")
+            if not (issecretvalue and issecretvalue(ghost)) and ghost then
+                target = host.Routes:Target(corpse, target)
+            elseif host.Routes.key then
+                host.Routes:Stop()
+            end
+        end
+        target.corpse = true
+        self.displayTarget = target
         f:Show()
         self:RefreshArrowText()
         return

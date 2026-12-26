@@ -2,7 +2,7 @@
 ## Title: BazGPS
 ## Notes: Independent waypoint arrow, distance and travel estimates. No navigation addon required.
 ## Author: Baz4k
-## Version: 023
+## Version: 024
 ## X-License: MIT
 ## X-Curse-Project-ID: 1856613
 ## X-Wago-ID: QN5Jy76B
@@ -82,6 +82,7 @@ Routes/Vendor/Location.lua
 Routes/Vendor/Journey.lua
 Routes/Vendor/Navigation.lua
 Routes/Vendor/MapRoute.lua
+Routes/FlightTrails.lua
 Routes/Controller.lua
 Routes/MapOverlay.lua
 Routes/MinimapOverlay.lua

@@ -1,6 +1,25 @@
 -- Exercise the actual overlay and vendored route geometry against native-shaped UI primitives.
 local routes, gps = BazGPS.Routes, BazGPS:GetModule('GPS')
 local M, engine = routes.MapOverlay, routes.engine
+-- Both overlays and BazMap project the same expanded, directed flight path.
+do
+    local sw = {id="TAXI_2", x=.71,y=.73,mapID=1453}
+    local hill = {id="TAXI_4", x=.56,y=.52,mapID=1436}
+    local unknown = {id="TAXI_99999", x=.1,y=.2,mapID=1436}
+    local step = {method="taxi", path={sw,hill,sw,unknown}}
+    local line = engine.MapRoute:DrawnPath(step)
+    assert(line == engine.MapRoute:DrawnPath(step) and step.flightSamples == 2)
+    assert(#step.path == 4 and line[1]==sw and line[#line-1]==sw and line[#line]==unknown)
+    local turn = line[2].world
+    assert(turn.continent==0 and turn.x==-8854 and turn.y==497, "Stormwind outbound turn")
+    local at = #routes.flightTrails["TAXI_2>TAXI_4"]/2 - .5
+    assert(line[at]==hill and line[at+1].world.x==routes.flightTrails["TAXI_4>TAXI_2"][4])
+    local pieces = engine.MapRoute:Pieces({steps={step}},0,function(p)
+        if p.world then return p.world.x,p.world.y end
+        return p.x,p.y
+    end)
+    assert(#pieces==1 and #pieces[1].points==#line and pieces[1].style=="flight")
+end
 local Frame = getmetatable(CreateFrame()).__index
 local D = routes.Directions
 C_Texture = C_Texture or {GetAtlasInfo=function() return {} end}
@@ -114,8 +133,28 @@ levels:InsertFrameLevelAbove('PIN_FRAME_LEVEL_BAZGPS_TERRAIN','PIN_FRAME_LEVEL_M
 M:Tick(.05)
 assert(M.frame:GetFrameLevel()>levels:GetValidFrameLevel('PIN_FRAME_LEVEL_BAZGPS_TERRAIN'))
 local function Near(a,b) assert(math.abs(a-b)<.00001,tostring(a)..' ~= '..tostring(b)) end
+-- BazMap pans the road under a stationary viewport. The active line must
+-- still start at the player's screen position, including before the first dot.
+do
+    local points=M.pieces[1].points
+    local v={l=0,r=1,t=0,b=1,w=2000,h=1500,scale=1}
+    for _,p in ipairs(points) do p.x,p.y=p.x-.05,p.y-.1 end
+    M.walked={}
+    M:Render(v,1,.08,.33)
+    local join=M.lines[1][2]
+    Near(join.start[3],60); Near(join.start[4],-345)
+    Near(join.finish[3],100); Near(join.finish[4],-300)
+    M:Render(v,1,.20,.33)
+    Near(join.start[3],300); Near(join.start[4],-345)
+    Near(join.finish[3],300); Near(join.finish[4],-300)
+    M:Render(v,1,.20,.40)
+    assert(join.color[4]==.22, 'no long chord to stale progress')
+    for _,p in ipairs(points) do p.x,p.y=p.x+.05,p.y+.1 end
+    M.walked={}
+end
 scale=2; M:Tick(.05)
-Near(M.lines[1][2].thickness*scale,8)
+Near(M.lines[1][2].thickness*scale,10)
+assert(M.lines[1][2].texture:find("LineTrail",1,true))
 local view=M:View()
 for i=1,M.usedLines do
     for _,p in ipairs({M.lines[i][2].start,M.lines[i][2].finish}) do
@@ -130,8 +169,12 @@ assert(M:Project(P(0/0,.4),1)==nil, 'invalid positions are rejected')
 assert(M:Project({world={continent=0,x=.3,y=.4}},1)==.3, 'road world coordinates are supported')
 scale=.8; cx=.5; cy=.5
 routes.model={index=2,total=5,step=plan.steps[2],remaining=400}; M:Tick(.05)
-local flightColor=M.marching[1][1].texture
-assert(flightColor:find('LineDash',1,true), 'the active flight now animates')
+local function CheckTrail(style)
+    local line=M.marching[2][1]
+    assert(line.texture:find("LineTrail",1,true) and line.color[4]==1)
+    for i=1,3 do Near(line.color[i],M.look[style].color[i]) end
+end
+CheckTrail("flight")
 local badge=M.badges[1]; badge.scripts.OnEnter()
 playerX=playerX+.001; M:Tick(.05)
 assert(M.hovered==badge and GameTooltip.shown, 'movement preserves a stationary hover tooltip')
@@ -151,6 +194,10 @@ M:Tick(.05)
 assert(M.mapID==2 and M.usedLines==0 and M.usedBadges>0, 'other continent shows local transport/portal stops')
 map.id=100; map:OnMapChanged(); M:Tick(.05)
 assert(M.usedLines>3, 'world map projects both continents and their boat connection')
+settings.routesMapAnimate.set(nil,true)
+routes.model.index=3; routes.model.step=plan.steps[3]; M:Tick(.05)
+CheckTrail("boat")
+routes.model.index=2; routes.model.step=plan.steps[2]
 map.id=1; map:OnMapChanged(); M:Tick(.05)
 for i=1,30 do M:Tick(.05) end
 assert(#M.lines<20 and #M.badges<15, 'reopening and changing maps reuse bounded pools')
@@ -164,7 +211,7 @@ routes.plan={steps={{method='walk',path=many,seconds=2000},plan.steps[2]}}
 routes.model={index=2,total=2,step=plan.steps[2],remaining=120}
 BazGPSDB.routesMapAnimate=true; scale=.8; M:Tick(.05)
 assert(M.usedLines==1200 and #M.lines==1200, 'long routes are capped')
-assert(M.marching[1][1].texture:find('LineDash',1,true), 'the current leg keeps priority over completed trails')
+CheckTrail("flight") -- the current leg keeps priority over completed trails
 routes:Stop(); assert(not M.frame:IsShown() and not D.frame:IsShown(), 'clearing navigation immediately clears the overlay')
 routes.point={map=1,x=.4,y=.5,title='New destination'}; routes.reason='Planning route...'
 M:Tick(.05); assert(not M.frame:IsShown() and D.frame:IsShown(), 'planning never displays stale route geometry')

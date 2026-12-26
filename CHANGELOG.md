@@ -1,3 +1,9 @@
+# BazGPS v024
+
+- Improved route updates when leaving roads or passing city gates. Avoid nearby Hearthstone trips and adjust the minimum time saved.
+- Follow directional lines on the map and minimap, including sampled flight paths.
+- After releasing spirit, follow a walking route to your corpse. Resurrection resumes your previous destination.
+
 # BazGPS v023
 
 - Hold Shift to reposition a locked compass. Updated quest navigation controls.

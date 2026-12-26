@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: MIT
--- Road geometry and tintable textures are from Mapzeroth (MIT), see Vendor/LICENSE.
+-- Road geometry and legacy textures are from Mapzeroth (MIT), see Vendor/LICENSE.
 local addonName = ...
 local host, routes = BazGPS, BazGPS.Routes
 if not routes then return end
@@ -12,21 +12,51 @@ gps.config.defaults.routesMapAnimate = true
 local LEVEL = "PIN_FRAME_LEVEL_BAZGPS_ROUTE"
 local MEDIA = "Interface\\AddOns\\" .. addonName .. "\\Routes\\Media\\"
 local MAX_LINES, MAX_BADGES = 1200, 96
+local function Trail(r, g, b)
+    return { tile = "LineTrail", period = 40, color = { r, g, b } }
+end
 local LOOK = {
-    foot = { tile = "LineDot", period = 12, color = { .22, .93, .82 } },
-    flight = { tile = "LineDash", period = 18, color = { 1, .77, .28 } },
-    boat = { tile = "LineSolid", period = 8, color = { .30, .67, 1 } },
+    foot = Trail(.31, 1, .89),
+    flight = Trail(1, .77, .28),
+    boat = Trail(.30, .67, 1),
     ability = { color = { .78, .52, 1 } },
 }
 local SHAPES = { step = "Step", edge = "Ring", portOut = "PortOut", portIn = "PortIn", dest = "Dest", stop = "Ring" }
 local SIZES = { step = 9, edge = 16, portOut = 20, portIn = 20, dest = 20, stop = 12 }
 M.look = LOOK
 
+-- Expand the display path only. The planner and ticket tracker still need
+-- the original flight masters, including every intermediate stop.
+local DrawnPath = engine.MapRoute.DrawnPath
+function engine.MapRoute:DrawnPath(step)
+    local path = step.path
+    if step.method ~= "taxi" or not path or #path < 2 or not routes.flightTrails then
+        return DrawnPath(self, step)
+    end
+    if step.flightSource == path and step.flightCount == #path then return step.flightLine end
+    local line, sampled = {path[1]}, 0
+    for i = 2, #path do
+        local a, b = path[i-1].id, path[i].id
+        local leg = a and b and routes.flightTrails[a .. ">" .. b]
+        if leg then
+            sampled = sampled + 1
+            -- Keep the master at either end to align the stop markers.
+            for j = 4, #leg-3, 2 do
+                line[#line+1] = {world={continent=leg[1], x=leg[j], y=leg[j+1]}}
+            end
+        end
+        line[#line+1] = path[i]
+    end
+    step.flightSource, step.flightCount, step.flightLine = path, #path, line
+    step.flightSamples = sampled
+    return line
+end
+
 local function Number(value) return gps:ReadableNumber(value) end
 local function Inside(x, y, v) return x >= v.l and x <= v.r and y >= v.t and y <= v.b end
 
 -- Liang-Barsky clipping keeps long off-screen roads out of the line pool. The
--- fractions also preserve the dot/dash phase when the viewport cuts a segment.
+-- fractions preserve the pattern phase when the viewport cuts a segment.
 function M.Clip(ax, ay, bx, by, v)
     local dx, dy, lo, hi = bx - ax, by - ay, 0, 1
     local function Edge(p, q)
@@ -169,7 +199,10 @@ function M:Tooltip(badge)
         if marker.kind == "portIn" then GameTooltip:AddLine("Arrival point", .78,.52,1)
         elseif marker.kind == "portOut" then GameTooltip:AddLine("Use the portal, spell or item here", .78,.52,1) end
         if step and Number(step.seconds) then GameTooltip:AddLine("Estimated: " .. engine.Journey:FormatTime(step.seconds), 1,1,1) end
-        if step and step.method == "taxi" then GameTooltip:AddLine("Flight connection; actual flight path may vary.", .8,.8,.8,true) end
+        if step and step.method == "taxi" then
+            local complete = step.flightSamples and step.flightSamples == #step.path-1
+            GameTooltip:AddLine(complete and "Flight path sampled from the game." or "Missing flight sections use straight lines.", .8,.8,.8,true)
+        end
     end
     GameTooltip:Show(); self.hovered = badge
 end
@@ -210,6 +243,23 @@ function M:Marker(marker, v, current, shrink)
     badge:SetAlpha(stepIndex < current and .3 or 1); badge:Show()
 end
 
+-- Walked retains progress even on detours. Only bridge the short gap to
+-- the active road, never draw a chord to stale progress across the map.
+function routes.WalkJoin(points, px, py, previous)
+    local seg, t = engine.MapRoute.Walked(points, px, py, previous)
+    if not seg then return end
+    local a, b = points[seg], points[seg+1]
+    local dx, dy = a.x+(b.x-a.x)*t-px, a.y+(b.y-a.y)*t-py
+    local distance = math.sqrt(dx*dx+dy*dy)
+    if distance > 60 and previous then
+        -- Backtracking can leave the player on an earlier part of the road.
+        local fresh, fraction, x, y, gap = routes.WalkJoin(points, px, py)
+        if fresh then return fresh, fraction, x, y, gap end
+    end
+    if distance > 60 or distance < .01 then return seg, t end
+    return seg, t, dx, dy, distance
+end
+
 function M:Render(v, current, playerX, playerY)
     self.usedLines, self.usedBadges, self.marching = 0, 0, {}
     local hoveredMarker = self.hovered and self.hovered.marker
@@ -226,16 +276,30 @@ function M:Render(v, current, playerX, playerY)
         local piece = self.pieces[key]
         local look = LOOK[piece.style] or LOOK.foot
         local active, done = piece.step == current, piece.step < current
-        local seg, cut
+        local seg, cut, gapX, gapY
         if active and piece.style == "foot" and piece.yards and playerX then
-            seg, cut = engine.MapRoute.Walked(piece.yards, playerX*self.yardsX, playerY*self.yardsY, self.walked[key])
+            seg, cut, gapX, gapY = routes.WalkJoin(piece.yards, playerX*self.yardsX, playerY*self.yardsY, self.walked[key])
             if seg then self.walked[key] = {seg=seg,t=cut} end
         end
-        local along, thickness = 0, (active and 8 or 7)*shrink/v.scale
+        local along, thickness = 0, (active and 10 or 8.75)*shrink/v.scale
         for i=1,#piece.points-1 do
             local a, b = piece.points[i], piece.points[i+1]
             local dx,dy = (b.x-a.x)*v.w, (b.y-a.y)*v.h
             local length = math.sqrt(dx*dx+dy*dy)
+            if i == seg and gapX then
+                -- BazMap shifts the points into camera space but keeps the
+                -- player's coordinates absolute. Apply only the yard delta.
+                local x,y = a.x+(b.x-a.x)*cut, a.y+(b.y-a.y)*cut
+                local px,py = x-gapX/self.yardsX, y-gapY/self.yardsY
+                local start,finish = self.Clip(px,py,x,y,v)
+                local gap = math.sqrt(((x-px)*v.w)^2+((y-py)*v.h)^2)
+                if start and gap*(finish-start) > .1 then
+                    local at = along+length*cut
+                    self:Line(look,(px+(x-px)*start)*v.w,(py+(y-py)*start)*v.h,
+                        (px+(x-px)*finish)*v.w,(py+(y-py)*finish)*v.h,
+                        at-gap*(1-start),at-gap*(1-finish),thickness,look.color,1,animate)
+                end
+            end
             local lo,hi = self.Clip(a.x,a.y,b.x,b.y,v)
             if lo and length > .001 then
                 local passed = done or (seg and i < seg)
@@ -244,7 +308,7 @@ function M:Render(v, current, playerX, playerY)
                     if finish-start < .00001 then return end
                     self:Line(look,a.x*v.w+dx*start,a.y*v.h+dy*start,a.x*v.w+dx*finish,a.y*v.h+dy*finish,
                         along+length*start,along+length*finish,thickness,look.color,
-                        past and .22 or (active and 1 or .65),active and not past and animate and piece.style ~= "boat")
+                        past and .22 or (active and 1 or .65),active and not past and animate)
                 end
                 Draw(lo,split,true); Draw(split,hi,passed)
             end
@@ -299,9 +363,9 @@ function M:Tick(elapsed)
     if self.viewKey ~= key then self:Render(v,current,playerX,playerY); self.viewKey=key end
     self.frame:SetAlpha(self.map.GetGlobalAlpha and self.map:GetGlobalAlpha() or 1)
     self.frame:Show()
-    if gps:GetSetting("routesMapAnimate") ~= false then self.phase = self.phase+elapsed*.65 end
+    if gps:GetSetting("routesMapAnimate") ~= false then self.phase = (self.phase+elapsed*.38)%1 end
     for _, item in ipairs(self.marching or {}) do item[1]:SetTexCoord(item[2]-self.phase,item[3]-self.phase,0,1) end
-    self.beacon:SetAlpha(gps:GetSetting("routesMapAnimate") ~= false and (.45+.2*math.sin(self.phase*5)) or .5)
+    self.beacon:SetAlpha(gps:GetSetting("routesMapAnimate") ~= false and (.45+.2*math.sin(self.phase*2*math.pi)) or .5)
 end
 
 function M:Attach()

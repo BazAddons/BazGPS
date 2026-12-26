@@ -46,6 +46,79 @@ local function ArrowVisible(frame)
     return frame.arrowVisible ~= false and frame:IsShown()
 end
 
+-- ZoneText.xml centers 512-wide strings, including a subzone anchored
+-- outside its own frame. Compare the actual lines and pointer separately in
+-- common screen units, not their layout boxes or the smaller drag target.
+local function Bounds(region, pointer)
+    if not region or not region:IsShown() then return end
+    local x, y = region:GetCenter()
+    local scale = addon:ReadableNumber(region:GetEffectiveScale())
+    if not (scale and addon:ReadableNumber(x) and addon:ReadableNumber(y)) then return end
+    local width = addon:ReadableNumber(region:GetWidth())
+    local height = addon:ReadableNumber(pointer and region:GetHeight() or region:GetStringHeight())
+    if not width or not height or height <= 0 then return end
+    if not pointer then
+        width = math.min(width, addon:ReadableNumber(region:GetStringWidth()) or 0)
+    end
+    if width > 0 then return x * scale, y * scale, width * scale / 2, height * scale / 2 end
+end
+
+local function Intersects(region, x, y, halfW, halfH, pointer)
+    local cx, cy, w, h = Bounds(region, pointer)
+    return cx and math.abs(cx - x) < w + halfW and math.abs(cy - y) < h + halfH
+end
+
+local function CoversLine(f, line)
+    if not line or not line:IsVisible() or (addon:ReadableNumber(line:GetAlpha()) or 0) <= 0 then return end
+    local x, y, w, h = Bounds(line)
+    if not x then return end
+    local pointer = f.ability and f.ability:IsShown() and f.ability or f.arrow
+    return Intersects(pointer, x, y, w, h, true)
+        or Intersects(f.title, x, y, w, h) or Intersects(f.detail, x, y, w, h)
+        or Intersects(f.source, x, y, w, h)
+end
+
+local function CoversTitle(f, parent, title, pvp)
+    return (addon:ReadableNumber(parent:GetEffectiveAlpha()) or 0) > 0
+        and (CoversLine(f, title) or CoversLine(f, pvp))
+end
+
+-- Fade just the artwork. The navigation frame keeps its own opacity and
+-- keeps updating the route. Its separate secure action must not stay live.
+local function SetZoneAlpha(f, alpha)
+    local old = f.zoneAlpha
+    if old == alpha then return end
+    f.zoneAlpha = alpha
+    f.art:SetAlpha(alpha)
+    if f.ability and not InCombatLockdown() then f.ability:SetAlpha(alpha) end
+    if (old == 0 or alpha == 0) and f:IsShown() then
+        f:UpdateMouse()
+        addon:RefreshAbility()
+    end
+end
+
+local function UpdateZoneFade(f, elapsed)
+    if f.zoneCheck then
+        f.zoneCheck = f.zoneCheck - elapsed
+        if f.zoneCheck <= 0 then
+            local zone = ZoneTextFrame and ZoneTextFrame:IsShown()
+            local sub = SubZoneTextFrame and SubZoneTextFrame:IsShown()
+            local covered = (zone and CoversTitle(f, ZoneTextFrame, ZoneTextString, PVPInfoTextString))
+                or (sub and CoversTitle(f, SubZoneTextFrame, SubZoneTextString, PVPArenaTextString))
+            -- An already-shown title can restart at zero alpha. Wait one
+            -- sample before reversing, unless both announcements are gone.
+            f.zoneCheck = (zone or sub) and .05 or nil
+            f.zoneBlocked = covered or (f.zoneCheck and f.zonePrevious)
+            f.zonePrevious = covered
+        end
+    end
+    if f.zoneBlocked then
+        SetZoneAlpha(f, math.max(0, f.zoneAlpha - elapsed / .14))
+    elseif f.zoneAlpha < 1 then
+        SetZoneAlpha(f, math.min(1, f.zoneAlpha + elapsed / .20))
+    end
+end
+
 function addon:CreateNavigationFrame()
     if self.frame then return self.frame end
     local frame = CreateFrame("Frame", "BazGPSGPSArrow", UIParent)
@@ -93,13 +166,16 @@ function addon:CreateNavigationFrame()
     end
     local function UpdateMouse(f)
         local visible = ArrowVisible(f)
-        local shift = visible and IsShiftKeyDown()
+        local shift = visible and IsShiftKeyDown() and (f.zoneAlpha > 0 or f._gpsDragging == true)
         if not shift then StopDragging(f) end
         f:EnableMouse(shift)
-        clear:SetShown(visible and not shift)
+        clear:SetShown(visible and not shift and f.zoneAlpha > 0)
     end
     frame.UpdateMouse = UpdateMouse
-    frame:SetScript("OnDragStop", StopDragging)
+    frame:SetScript("OnDragStop", function(f) StopDragging(f); UpdateMouse(f) end)
+    frame:RegisterEvent("ZONE_CHANGED")
+    frame:RegisterEvent("ZONE_CHANGED_INDOORS")
+    frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
     frame:RegisterEvent("MODIFIER_STATE_CHANGED")
     frame:RegisterEvent("PLAYER_REGEN_DISABLED")
     frame:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -109,28 +185,38 @@ function addon:CreateNavigationFrame()
         elseif event == "PLAYER_REGEN_ENABLED" then
             if not f.ability then addon:CreateAbilityButton(f) end
             addon:RefreshAbility()
-        else
+        elseif event == "MODIFIER_STATE_CHANGED" then
             UpdateMouse(f)
+        else
+            f.zoneCheck = 0 -- sample after Blizzard has handled the event
         end
     end)
-    frame:SetScript("OnShow", UpdateMouse)
+    frame:SetScript("OnShow", function(f)
+        f.zoneCheck = 0 -- the arrow may appear halfway through a title
+        UpdateMouse(f)
+    end)
     frame:SetScript("OnHide", function(f)
+        f.zoneCheck, f.zoneBlocked, f.zonePrevious = nil, nil, nil
+        SetZoneAlpha(f, 1)
         UpdateMouse(f)
         addon:RefreshAbility()
     end)
-    frame.arrow = frame:CreateTexture(nil, "ARTWORK")
+    frame.zoneAlpha = 1
+    frame.art = CreateFrame("Frame", nil, frame)
+    frame.art:SetAllPoints(frame)
+    frame.arrow = frame.art:CreateTexture(nil, "ARTWORK")
     frame.arrow:SetTexture(ATLAS)
     self:PaintDirection(frame.arrow, 0)
     frame.arrow:SetPoint("CENTER")
     frame.textAnchor = frame:CreateTexture(nil, "ARTWORK")
     frame.textAnchor:SetSize(1, 1)
-    frame.title = BazGPS.Skin.Theme.FontString(frame, "OVERLAY", "GameFontNormal")
+    frame.title = BazGPS.Skin.Theme.FontString(frame.art, "OVERLAY", "GameFontNormal")
     frame.title:SetWidth(280)
     frame.title:SetJustifyH("CENTER")
-    frame.detail = BazGPS.Skin.Theme.FontString(frame, "OVERLAY", "GameFontHighlightSmall")
+    frame.detail = BazGPS.Skin.Theme.FontString(frame.art, "OVERLAY", "GameFontHighlightSmall")
     frame.detail:SetWidth(280)
     frame.detail:SetJustifyH("CENTER")
-    frame.source = BazGPS.Skin.Theme.FontString(frame, "OVERLAY", "GameFontHighlightSmall")
+    frame.source = BazGPS.Skin.Theme.FontString(frame.art, "OVERLAY", "GameFontHighlightSmall")
     frame.source:SetWidth(280)
     frame.source:SetJustifyH("CENTER")
     self:CreateAbilityButton(frame)
@@ -217,6 +303,7 @@ function addon:TogglePreview()
 end
 
 function addon:UpdateArrow(elapsed)
+    if self.frame.zoneCheck or self.frame.zoneAlpha < 1 then UpdateZoneFade(self.frame, elapsed) end
     self.updateElapsed = (self.updateElapsed or 0) + elapsed
     if self.previewing then
         self.previewAngle = (self.previewAngle or 0) + elapsed * .8
@@ -370,7 +457,10 @@ function addon:PlaceAbility()
         button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
         button:SetSize(size, size)
     end
-    if not button:IsShown() then button:Show() end
+    if not button:IsShown() then
+        button:SetAlpha(frame.zoneAlpha) -- also reconcile on leaving combat
+        button:Show()
+    end
 end
 
 function addon:RefreshAbility()
@@ -379,7 +469,7 @@ function addon:RefreshAbility()
     if not button or InCombatLockdown() then return end
     -- Recompute from current navigation on regen, never replay a stale step.
     local source
-    if ArrowVisible(frame) and not self.previewing and self.displayTarget then
+    if ArrowVisible(frame) and frame.zoneAlpha > 0 and not self.previewing and self.displayTarget then
         source = self.displayTarget.ability
     end
     local key = AbilityKey(source)
